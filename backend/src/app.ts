@@ -1,0 +1,26 @@
+import express from "express";
+import cors from "cors";
+import { env } from "./config/env.js";
+import promptRoute from "./route/getPrompt.route.js";
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+
+app.use(express.json());
+app.use("/user-prompt",promptRoute);
+
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "AI Chat API is running",
+  });
+});
+
+export default app;
