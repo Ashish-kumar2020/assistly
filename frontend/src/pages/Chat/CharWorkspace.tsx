@@ -1,0 +1,167 @@
+
+import sendMessage from "@/hooks/useSSE";
+import {
+  ChevronDown,
+  Sparkles,
+  Share2,
+  MoreHorizontal,
+} from "lucide-react";
+import { useState } from "react";
+
+type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
+
+const ChatWorkspace = () => {
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  const handleSendMessage = () => {
+    if (!message.trim()) return;
+
+    const userMessage = message;
+    const userId = crypto.randomUUID();
+    const assistantId = crypto.randomUUID();
+
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: "user", content: userMessage },
+      { id: assistantId, role: "assistant", content: "" },
+    ]);
+
+    setMessage("");
+
+    sendMessage({
+      message: userMessage,
+      url: "http://localhost:4000/user-prompt/prompt",
+      onChunk: (chunk) => {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantId
+              ? { ...msg, content: msg.content + chunk }
+              : msg
+          )
+        );
+      },
+    });
+  };
+
+  return (
+    <section className="flex h-full min-w-0 flex-col bg-[#0D0D0D] text-white">
+
+      {/* Header */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-5">
+        <div className="flex items-center gap-3">
+          <button className="flex items-center gap-2 rounded-full border border-white/10 bg-[#1B1B1B] px-3 py-1.5 text-xs text-neutral-300">
+            <Sparkles size={14} className="text-[#D28A50]" />
+            Qwen 3 1.7B
+            <ChevronDown size={13} />
+          </button>
+
+          <span className="text-xs text-neutral-500">
+            New conversation
+          </span>
+        </div>
+
+        <div className="flex items-center gap-4 text-neutral-400">
+          <button aria-label="Share">
+            <Share2 size={17} />
+          </button>
+          <button aria-label="More">
+            <MoreHorizontal size={19} />
+          </button>
+        </div>
+      </header>
+
+      {/* Conversation area */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8">
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8">
+
+          {messages.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-[#202020]">
+                <Sparkles size={25} className="text-[#D28A50]" />
+              </div>
+
+              <h1 className="text-xl font-semibold tracking-tight">
+                What can I help you with?
+              </h1>
+
+              <p className="mt-2 text-sm text-neutral-500">
+                Ask anything. Let's start a conversation.
+              </p>
+            </div>
+          ) : (
+            messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex w-full ${
+                  msg.role === "user"
+                    ? "justify-end"
+                    : "justify-start"
+                }`}
+              >
+                {msg.role === "user" ? (
+                  <div className="max-w-[85%] rounded-2xl bg-[#202020] px-5 py-3 text-sm leading-7 text-neutral-100 whitespace-pre-wrap break-words">
+                    {msg.content}
+                  </div>
+                ) : (
+                  <div className="flex w-full max-w-[90%] items-start gap-3">
+                    <div className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#352316]">
+                      <Sparkles size={16} className="text-[#D28A50]" />
+                    </div>
+
+                    <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm leading-7 text-neutral-200">
+                      {msg.content}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+
+        </div>
+      </div>
+
+      {/* Composer */}
+      <footer className="shrink-0 px-5 pb-5">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#1B1B1B] p-4 transition-colors focus-within:border-white/20">
+
+          <textarea
+            rows={2}
+            placeholder="Ask Lumora anything..."
+            className="w-full resize-none bg-transparent text-sm text-white outline-none placeholder:text-neutral-500"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+              }
+            }}
+          />
+
+          <div className="mt-3 flex items-center justify-between">
+            <span className="text-xs text-neutral-500">
+              Shift + Enter for new line
+            </span>
+
+            <button
+              className="flex size-9 items-center justify-center rounded-full bg-[#A34F16] text-white transition-colors hover:bg-[#B45C20] disabled:opacity-40"
+              onClick={handleSendMessage}
+              disabled={!message.trim()}
+              aria-label="Send message"
+            >
+              ↑
+            </button>
+          </div>
+        </div>
+      </footer>
+
+    </section>
+  );
+};
+
+export default ChatWorkspace;
