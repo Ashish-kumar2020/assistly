@@ -1,11 +1,21 @@
+import { useState } from "react";
 import Markdown from "react-markdown";
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { dracula } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import CodeBlock from "./CodeBlock";
 
 type MarkdownRendererProps = {
   content: string;
 };
 const MarkdownRenderer = ({ content }: MarkdownRendererProps) => {
+  const [isCopied, setIsCopied] = useState(false);
+
+  const handleCopy = async (children: React.ReactNode) => {
+    console.log("copied");
+    await navigator.clipboard.writeText(String(children));
+    setIsCopied(true);
+    setTimeout(() => setIsCopied(false), 2000);
+  };
   return (
     <div>
       <Markdown
@@ -82,11 +92,14 @@ const MarkdownRenderer = ({ content }: MarkdownRendererProps) => {
           code({ className, children, ...props }) {
             const lang = /language-(\w+)/.exec(className || "")?.[1];
             return lang ? (
-              <SyntaxHighlighter language={lang} style={dracula} PreTag="div">
-                {String(children).replace(/\n$/, "")}
-              </SyntaxHighlighter>
+              <div className="relative">
+                <CodeBlock children={children} language={lang} />
+              </div>
             ) : (
-              <code className="rounded-md border border-neutral-700/60 bg-[#252525] px-1.5 py-0.5 font-mono text-[0.875em] text-[#D28A50]" {...props}>
+              <code
+                className="rounded-md border border-neutral-700/60 bg-[#252525] px-1.5 py-0.5 font-mono text-[0.875em] text-[#D28A50]"
+                {...props}
+              >
                 {children}
               </code>
             );
