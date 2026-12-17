@@ -1,12 +1,7 @@
-
 import sendMessage from "@/hooks/useSSE";
-import {
-  ChevronDown,
-  Sparkles,
-  Share2,
-  MoreHorizontal,
-} from "lucide-react";
+import { ChevronDown, Sparkles, Share2, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
+import MarkdownRenderer from "./MarkdownRenderer";
 
 type ChatMessage = {
   id: string;
@@ -41,8 +36,8 @@ const ChatWorkspace = () => {
           prev.map((msg) =>
             msg.id === assistantId
               ? { ...msg, content: msg.content + chunk }
-              : msg
-          )
+              : msg,
+          ),
         );
       },
     });
@@ -50,7 +45,6 @@ const ChatWorkspace = () => {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-[#0D0D0D] text-white">
-
       {/* Header */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-5">
         <div className="flex items-center gap-3">
@@ -60,9 +54,7 @@ const ChatWorkspace = () => {
             <ChevronDown size={13} />
           </button>
 
-          <span className="text-xs text-neutral-500">
-            New conversation
-          </span>
+          <span className="text-xs text-neutral-500">New conversation</span>
         </div>
 
         <div className="flex items-center gap-4 text-neutral-400">
@@ -78,7 +70,6 @@ const ChatWorkspace = () => {
       {/* Conversation area */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8">
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8">
-
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center text-center">
               <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-[#202020]">
@@ -98,13 +89,11 @@ const ChatWorkspace = () => {
               <div
                 key={msg.id}
                 className={`flex w-full ${
-                  msg.role === "user"
-                    ? "justify-end"
-                    : "justify-start"
+                  msg.role === "user" ? "justify-end" : "justify-start"
                 }`}
               >
                 {msg.role === "user" ? (
-                  <div className="max-w-[85%] rounded-2xl bg-[#202020] px-5 py-3 text-sm leading-7 text-neutral-100 whitespace-pre-wrap break-words">
+                  <div className="max-w-[85%] rounded-2xl bg-[#202020] px-5 py-3 text-sm leading-7 text-neutral-100  wrap-break-word">
                     {msg.content}
                   </div>
                 ) : (
@@ -113,22 +102,23 @@ const ChatWorkspace = () => {
                       <Sparkles size={16} className="text-[#D28A50]" />
                     </div>
 
-                    <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm leading-7 text-neutral-200">
-                      {msg.content}
+                    <div className="min-w-0 flex-1  wrap-break-word text-sm leading-7 text-neutral-200">
+                      <MarkdownRenderer
+                        content={msg.content}
+                 
+                      />
                     </div>
                   </div>
                 )}
               </div>
             ))
           )}
-
         </div>
       </div>
 
       {/* Composer */}
       <footer className="shrink-0 px-5 pb-5">
         <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#1B1B1B] p-4 transition-colors focus-within:border-white/20">
-
           <textarea
             rows={2}
             placeholder="Ask Lumora anything..."
@@ -159,7 +149,6 @@ const ChatWorkspace = () => {
           </div>
         </div>
       </footer>
-
     </section>
   );
 };
