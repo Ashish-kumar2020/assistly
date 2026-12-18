@@ -20,6 +20,8 @@ const ChatWorkspace = () => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [isWaitingForFirstChunk, setIsWaitingForFirstChunk] =
+    useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef<boolean>(true);
 
@@ -28,6 +30,7 @@ const ChatWorkspace = () => {
   const handleSendMessage = async () => {
     if (!message.trim()) return;
     setIsGenerating(true);
+    setIsWaitingForFirstChunk(true);
     abortControllerRef.current = new AbortController();
 
     const userMessage = message;
@@ -54,12 +57,14 @@ const ChatWorkspace = () => {
                 : msg,
             ),
           );
+          setIsWaitingForFirstChunk(false);
         },
         signal: abortControllerRef.current?.signal,
       });
     } finally {
       abortControllerRef.current = null;
       setIsGenerating(false);
+      setIsWaitingForFirstChunk(false);
     }
   };
 
@@ -67,6 +72,7 @@ const ChatWorkspace = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsGenerating(false);
+    setIsWaitingForFirstChunk(false);
   };
 
   const handleScroll = () => {
@@ -81,34 +87,39 @@ const ChatWorkspace = () => {
   const handleRegenerate = async (mess: ChatMessage[]) => {
     if (mess.length < 2) return;
     if (isGenerating) return;
-   
+
     const assistantMessage = mess[mess.length - 1];
     const userMessage = mess[mess.length - 2];
     if (assistantMessage.role !== "assistant" || userMessage.role !== "user") {
       return;
     }
-     abortControllerRef.current = new AbortController();
-    const updatedMessages = mess.map((msg) => msg.id === assistantMessage.id ? {...msg, content: ""} : msg);
+    abortControllerRef.current = new AbortController();
+    setIsWaitingForFirstChunk(true);
+    const updatedMessages = mess.map((msg) =>
+      msg.id === assistantMessage.id ? { ...msg, content: "" } : msg,
+    );
     setMessages(updatedMessages);
     setIsGenerating(true);
-    try{
+    try {
       await sendMessage({
-         message: userMessage.content,
-         url: "http://localhost:4000/user-prompt/prompt",
-         onChunk: (chunk) => {
-           setMessages((prev) =>
-             prev.map((msg) =>
-               msg.id === assistantMessage.id
-                 ? { ...msg, content: msg.content + chunk }
-                 : msg,
-             ),
-           );
-         },
-         signal: abortControllerRef.current?.signal,
-       });
-    }finally{
-       abortControllerRef.current = null;
+        message: userMessage.content,
+        url: "http://localhost:4000/user-prompt/prompt",
+        onChunk: (chunk) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantMessage.id
+                ? { ...msg, content: msg.content + chunk }
+                : msg,
+            ),
+          );
+          setIsWaitingForFirstChunk(false);
+        },
+        signal: abortControllerRef.current?.signal,
+      });
+    } finally {
+      abortControllerRef.current = null;
       setIsGenerating(false);
+      setIsWaitingForFirstChunk(false);
     }
     console.log("Assistant:", assistantMessage);
     console.log("User:", userMessage);
@@ -188,6 +199,15 @@ const ChatWorkspace = () => {
                   <div className="flex w-full max-w-[90%] items-start gap-3">
                     <div className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#352316]">
                       <Sparkles size={16} className="text-[#D28A50]" />
+                      {isWaitingForFirstChunk &&
+                        msg.role === "assistant" &&
+                        index === messages.length - 1 && (
+                          <div className="flex items-center gap-1">
+                            <span className="size-1.5 animate-bounce rounded-full bg-[#D28A50]" />
+                            <span className="size-1.5 animate-bounce rounded-full bg-[#D28A50] animation-delay-150" />
+                            <span className="size-1.5 animate-bounce rounded-full bg-[#D28A50] animation-delay-300" />
+                          </div>
+                        )}
                     </div>
 
                     <div className="min-w-0 flex-1  wrap-break-word text-sm leading-7 text-neutral-200">
@@ -234,14 +254,6 @@ const ChatWorkspace = () => {
               Shift + Enter for new line
             </span>
 
-            {/* <button
-              className="flex size-9 items-center justify-center rounded-full bg-[#A34F16] text-white transition-colors hover:bg-[#B45C20] disabled:opacity-40"
-              onClick={handleSendMessage}
-              disabled={!message.trim()}
-              aria-label="Send message"
-            >
-              ↑
-            </button> */}
             {isGenerating ? (
               <button
                 onClick={handleStopGeneration}
