@@ -5,6 +5,7 @@ import {
   Share2,
   MoreHorizontal,
   Square,
+  RefreshCw,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./MarkdownRenderer";
@@ -24,7 +25,7 @@ const ChatWorkspace = () => {
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const handleSendMessage =async () => {
+  const handleSendMessage = async () => {
     if (!message.trim()) return;
     setIsGenerating(true);
     abortControllerRef.current = new AbortController();
@@ -75,6 +76,42 @@ const ChatWorkspace = () => {
     const { scrollTop, scrollHeight, clientHeight } = container;
     const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
     isNearBottomRef.current = distanceFromBottom <= 50;
+  };
+
+  const handleRegenerate = async (mess: ChatMessage[]) => {
+    if (mess.length < 2) return;
+    if (isGenerating) return;
+   
+    const assistantMessage = mess[mess.length - 1];
+    const userMessage = mess[mess.length - 2];
+    if (assistantMessage.role !== "assistant" || userMessage.role !== "user") {
+      return;
+    }
+     abortControllerRef.current = new AbortController();
+    const updatedMessages = mess.map((msg) => msg.id === assistantMessage.id ? {...msg, content: ""} : msg);
+    setMessages(updatedMessages);
+    setIsGenerating(true);
+    try{
+      await sendMessage({
+         message: userMessage.content,
+         url: "http://localhost:4000/user-prompt/prompt",
+         onChunk: (chunk) => {
+           setMessages((prev) =>
+             prev.map((msg) =>
+               msg.id === assistantMessage.id
+                 ? { ...msg, content: msg.content + chunk }
+                 : msg,
+             ),
+           );
+         },
+         signal: abortControllerRef.current?.signal,
+       });
+    }finally{
+       abortControllerRef.current = null;
+      setIsGenerating(false);
+    }
+    console.log("Assistant:", assistantMessage);
+    console.log("User:", userMessage);
   };
 
   useEffect(() => {
@@ -136,7 +173,7 @@ const ChatWorkspace = () => {
               </p>
             </div>
           ) : (
-            messages.map((msg) => (
+            messages.map((msg, index) => (
               <div
                 key={msg.id}
                 className={`flex w-full ${
@@ -155,6 +192,17 @@ const ChatWorkspace = () => {
 
                     <div className="min-w-0 flex-1  wrap-break-word text-sm leading-7 text-neutral-200">
                       <MarkdownRenderer content={msg.content} />
+                      {!isGenerating &&
+                        msg.role === "assistant" &&
+                        index === messages.length - 1 && (
+                          <button
+                            className="mt-3 cursor-pointer inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#1B1B1B] px-3 py-1.5 text-xs font-medium text-neutral-400 transition-colors hover:border-[#D28A50]/40 hover:bg-[#292019] hover:text-[#D28A50]"
+                            onClick={() => handleRegenerate(messages)}
+                          >
+                            <RefreshCw size={13} />
+                            Regenerate
+                          </button>
+                        )}
                     </div>
                   </div>
                 )}
