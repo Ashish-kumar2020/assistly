@@ -1,10 +1,13 @@
 type API_PROP = {
   message: string;
   url: string;
-  onChunk : (chunk: string) => void;
+  onChunk: (chunk: string) => void;
+  signal: AbortSignal
 };
 
-const sendMessage = async ({ message, url, onChunk }: API_PROP) => {
+const sendMessage = async ({ message, url, onChunk,signal }: API_PROP) => {
+  // const controller = new AbortController();
+  // const signal = controller.signal;
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -12,6 +15,7 @@ const sendMessage = async ({ message, url, onChunk }: API_PROP) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ message }),
+      signal,
     });
     if (!response.ok) {
       throw new Error(`Response status: ${response.status}`);
@@ -53,8 +57,8 @@ const sendMessage = async ({ message, url, onChunk }: API_PROP) => {
     }
     console.log(finalResponse);
   } catch (error) {
-    if(error instanceof Error){
-        console.error(error.message);
+    if (error instanceof Error && error.name !== "AbortError") {
+      console.log(error.message);
     }
   }
 };

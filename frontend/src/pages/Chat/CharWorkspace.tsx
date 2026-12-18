@@ -1,6 +1,12 @@
 import sendMessage from "@/hooks/useSSE";
-import { ChevronDown, Sparkles, Share2, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import {
+  ChevronDown,
+  Sparkles,
+  Share2,
+  MoreHorizontal,
+  Square,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 type ChatMessage = {
@@ -12,9 +18,16 @@ type ChatMessage = {
 const ChatWorkspace = () => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef<boolean>(true);
 
-  const handleSendMessage = () => {
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const handleSendMessage =async () => {
     if (!message.trim()) return;
+    setIsGenerating(true);
+    abortControllerRef.current = new AbortController();
 
     const userMessage = message;
     const userId = crypto.randomUUID();
@@ -28,20 +41,54 @@ const ChatWorkspace = () => {
 
     setMessage("");
 
-    sendMessage({
-      message: userMessage,
-      url: "http://localhost:4000/user-prompt/prompt",
-      onChunk: (chunk) => {
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantId
-              ? { ...msg, content: msg.content + chunk }
-              : msg,
-          ),
-        );
-      },
-    });
+    try {
+      await sendMessage({
+        message: userMessage,
+        url: "http://localhost:4000/user-prompt/prompt",
+        onChunk: (chunk) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantId
+                ? { ...msg, content: msg.content + chunk }
+                : msg,
+            ),
+          );
+        },
+        signal: abortControllerRef.current?.signal,
+      });
+    } finally {
+      abortControllerRef.current = null;
+      setIsGenerating(false);
+    }
   };
+
+  const handleStopGeneration = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsGenerating(false);
+  };
+
+  const handleScroll = () => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    isNearBottomRef.current = distanceFromBottom <= 50;
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (container && isNearBottomRef.current) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-[#0D0D0D] text-white">
@@ -68,7 +115,11 @@ const ChatWorkspace = () => {
       </header>
 
       {/* Conversation area */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8"
+        ref={containerRef}
+        onScroll={handleScroll}
+      >
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -103,10 +154,7 @@ const ChatWorkspace = () => {
                     </div>
 
                     <div className="min-w-0 flex-1  wrap-break-word text-sm leading-7 text-neutral-200">
-                      <MarkdownRenderer
-                        content={msg.content}
-                 
-                      />
+                      <MarkdownRenderer content={msg.content} />
                     </div>
                   </div>
                 )}
@@ -138,14 +186,26 @@ const ChatWorkspace = () => {
               Shift + Enter for new line
             </span>
 
-            <button
+            {/* <button
               className="flex size-9 items-center justify-center rounded-full bg-[#A34F16] text-white transition-colors hover:bg-[#B45C20] disabled:opacity-40"
               onClick={handleSendMessage}
               disabled={!message.trim()}
               aria-label="Send message"
             >
               ↑
-            </button>
+            </button> */}
+            {isGenerating ? (
+              <button
+                onClick={handleStopGeneration}
+                aria-label="Stop generation"
+              >
+                <Square size={13} fill="currentColor" />
+              </button>
+            ) : (
+              <button onClick={handleSendMessage} disabled={!message.trim()}>
+                ↑
+              </button>
+            )}
           </div>
         </div>
       </footer>
