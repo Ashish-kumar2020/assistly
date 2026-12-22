@@ -107,12 +107,13 @@ export const deleteUserConversationController = async (req: Request, res: Respon
         message: "Conversation ID is required",
       });
     }
-    const allConversations = await deleteUserConversationService(id);
-    if(!allConversations){
+    const deletedChat = await deleteUserConversationService(id);
+    if(!deletedChat){
         return res.status(404).json({
             message: "Chat not found"
         });
     }
+    const allConversations = await userAllConversation();
 
     return res.status(200).json({
         message: "Chat deleted successfully",

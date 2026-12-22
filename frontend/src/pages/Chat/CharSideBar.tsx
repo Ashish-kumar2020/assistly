@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 
 const ChatSidebar = () => {
-  const { conversations, loading, error, editConversation } =
+  const { conversations, loading, error, editConversation, deleteUserConversation } =
     useConverstaions();
   const [toggleId, setToggleId] = useState<string | null>(null);
   const [updatedChatName, setUpdatedChatName] = useState<string>("");
@@ -22,14 +22,18 @@ const ChatSidebar = () => {
     setUpdatedChatName(title);
   };
 
-
   const handleCancelUpdate = () => {
     setToggleId(null);
-  }
+  };
 
   const handleUpdateChat = async () => {
-    await editConversation({updatedChatName, toggleId});
+    await editConversation({ updatedChatName, toggleId });
     setToggleId(null);
+  };
+
+
+  const handleDeleteChat = async (id: string) => {
+    await deleteUserConversation(id)
   }
 
   return (
@@ -78,17 +82,19 @@ const ChatSidebar = () => {
             >
               <MessageSquare size={13} className="shrink-0 opacity-60" />
 
-              <span className="min-w-0 flex-1 truncate cursor-pointer">
+             <div className="min-w-0 flex-1 cursor-pointer">
                 {toggleId === conversation.id ? (
                   <input
                     type="text"
                     value={updatedChatName}
                     onChange={(e) => setUpdatedChatName(e.target.value)}
+                    autoFocus
+                    className="w-full min-w-0 rounded border border-white/20 bg-[#252525] px-2 py-1 text-xs text-white outline-none focus:border-neutral-400"
                   />
                 ) : (
                   conversation.title
                 )}
-              </span>
+              </div>
 
               <span className="flex shrink-0 items-center gap-2">
                 {toggleId === conversation.id ? (
@@ -114,6 +120,7 @@ const ChatSidebar = () => {
                   />
                 )}
                 <Trash
+                onClick={() => handleDeleteChat(conversation.id)}
                   width={14}
                   className="cursor-pointer hover:text-red-400"
                 />
