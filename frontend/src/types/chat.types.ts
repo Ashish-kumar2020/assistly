@@ -25,3 +25,11 @@ export type HOOK_PROP = {
     toggleId: string |null,
     updatedChatName: string
 }
+
+export type CHATWORKSPACE_PROP = {
+  activeConversationId: string
+}
+export type CHATSIDEBAR_PROP = {
+  activeConversationId: string,
+  setActiveConversationId: React.Dispatch<React.SetStateAction<string>>
+}

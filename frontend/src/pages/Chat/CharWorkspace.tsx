@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./MarkdownRenderer";
+import type { CHATWORKSPACE_PROP } from "@/types/chat.types";
 
 type ChatMessage = {
   id: string;
@@ -16,7 +17,8 @@ type ChatMessage = {
   content: string;
 };
 
-const ChatWorkspace = () => {
+const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
+
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -27,6 +29,8 @@ const ChatWorkspace = () => {
   const isNearBottomRef = useRef<boolean>(true);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+
+
 
   const handleSendMessage = async () => {
     if (!message.trim()) return;
@@ -147,6 +151,12 @@ const ChatWorkspace = () => {
       abortControllerRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMessage("");
+    setMessages([]);
+  },[activeConversationId])
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-[#0D0D0D] text-white">

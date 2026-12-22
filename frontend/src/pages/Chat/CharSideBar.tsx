@@ -11,15 +11,19 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import ChatModal from "./ChatModal";
+import type { CHATSIDEBAR_PROP } from "@/types/chat.types";
 
-const ChatSidebar = () => {
+const ChatSidebar = ({
+  activeConversationId,
+  setActiveConversationId,
+}: CHATSIDEBAR_PROP) => {
   const {
     conversations,
     loading,
     error,
     editConversation,
     deleteUserConversation,
-    createNewChat
+    createNewChat,
   } = useConverstaions();
 
   const [toggleId, setToggleId] = useState<string | null>(null);
@@ -53,6 +57,10 @@ const ChatSidebar = () => {
     // setNewChatName(title);
     await createNewChat(title);
     setIsModalOpen(false);
+  };
+
+  const handleActiveChatScreen = (id: string) => {
+    setActiveConversationId(id);
   };
   return (
     <aside className="hidden w-65 shrink-0 flex-col border-r border-white/10 bg-[#171717] px-4 py-4 md:flex">
@@ -99,21 +107,29 @@ const ChatSidebar = () => {
           conversations.map((conversation) => (
             <div
               key={conversation.id}
-              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs text-neutral-400 transition hover:bg-white/5 hover:text-white"
+              className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition ${
+                activeConversationId === conversation.id
+                  ? "bg-white/10 text-white"
+                  : "text-neutral-400 hover:bg-white/5 hover:text-white"
+              }`}
             >
               <MessageSquare size={13} className="shrink-0 opacity-60" />
 
-              <div className="min-w-0 flex-1 cursor-pointer">
+              <div
+                className="min-w-0 flex-1 cursor-pointer"
+                onClick={() => handleActiveChatScreen(conversation.id)}
+              >
                 {toggleId === conversation.id ? (
                   <input
                     type="text"
                     value={updatedChatName}
                     onChange={(e) => setUpdatedChatName(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
                     autoFocus
                     className="w-full min-w-0 rounded border border-white/20 bg-[#252525] px-2 py-1 text-xs text-white outline-none focus:border-neutral-400"
                   />
                 ) : (
-                  conversation.title
+                  <span>{conversation.title}</span>
                 )}
               </div>
 
