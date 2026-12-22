@@ -1,35 +1,11 @@
-import { Plus, Search, MessageSquare } from "lucide-react";
-
-const conversations = [
-  {
-    group: "Today",
-    items: [
-      "React Hooks explanation",
-      "TypeScript generics",
-    ],
-  },
-  {
-    group: "Yesterday",
-    items: [
-      "Node.js architecture",
-      "Understanding Redis",
-    ],
-  },
-  {
-    group: "Previous 7 days",
-    items: [
-      "React performance optimization",
-      "PostgreSQL indexing",
-      "System design fundamentals",
-    ],
-  },
-];
+import useConverstaions from "@/hooks/useConversation";
+import { Plus, Search, Pencil, Trash, MessageSquare } from "lucide-react";
 
 const ChatSidebar = () => {
+  const { conversations, loading, error } = useConverstaions();
+
   return (
     <aside className="hidden w-65 shrink-0 flex-col border-r border-white/10 bg-[#171717] px-4 py-4 md:flex">
-
-      {/* Sidebar header */}
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold tracking-tight text-white">
           Lumora
@@ -41,7 +17,6 @@ const ChatSidebar = () => {
         </button>
       </div>
 
-      {/* Search */}
       <div className="mt-6 flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-[#202020] px-3">
         <Search size={15} className="text-neutral-500" />
 
@@ -51,46 +26,52 @@ const ChatSidebar = () => {
         />
       </div>
 
-      {/* Conversation history */}
-      <div className="mt-6 flex-1 space-y-6 overflow-y-auto">
+      <div className="mt-6 flex-1 space-y-2 overflow-y-auto">
+        {loading && (
+          <p className="px-2 text-xs text-neutral-500">
+            Loading conversations...
+          </p>
+        )}
 
-        {conversations.map((group) => (
-          <section key={group.group}>
-            <p className="mb-2 px-2 text-[11px] font-medium text-neutral-500">
-              {group.group}
-            </p>
+        {!loading && error && (
+          <p className="px-2 text-xs text-red-400">{error}</p>
+        )}
 
-            <div className="space-y-1">
-              {group.items.map((item, index) => (
-                <button
-                  key={item}
-                  className={`flex w-full items-center gap-2 truncate rounded-md px-2 py-2 text-left text-xs transition ${
-                    group.group === "Today" && index === 0
-                      ? "border border-[#A34F16]/40 bg-[#A34F16]/10 text-white"
-                      : "text-neutral-400 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  <MessageSquare
-                    size={13}
-                    className="shrink-0 opacity-60"
-                  />
-                  <span className="truncate">{item}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+        {!loading && !error && conversations.length === 0 && (
+          <p className="px-2 text-xs text-neutral-500">No conversations yet.</p>
+        )}
 
+        {!loading &&
+          !error &&
+          conversations.map((conversation) => (
+            <button
+              key={conversation.id}
+              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs text-neutral-400 transition hover:bg-white/5 hover:text-white"
+            >
+               <MessageSquare size={13} className="shrink-0 opacity-60" />
+           
+              <span className="min-w-0 flex-1 truncate cursor-pointer">
+                {conversation.title}
+              </span>
+
+       
+              <span className="flex shrink-0 items-center gap-2">
+                <Pencil
+                  width={14}
+                  className="cursor-pointer hover:text-red-400"
+                />
+                <Trash
+                  width={14}
+                  className="cursor-pointer hover:text-red-400"
+                />
+              </span>
+            </button>
+          ))}
       </div>
 
-      {/* User profile */}
       <div className="mt-4 border-t border-white/10 pt-4">
-        <p className="text-xs font-medium text-neutral-300">
-          Personal Studio
-        </p>
-        <p className="mt-1 text-xs text-neutral-500">
-          Ashish Kumar Singh
-        </p>
+        <p className="text-xs font-medium text-neutral-300">Personal Studio</p>
+        <p className="mt-1 text-xs text-neutral-500">Ashish Kumar Singh</p>
       </div>
     </aside>
   );

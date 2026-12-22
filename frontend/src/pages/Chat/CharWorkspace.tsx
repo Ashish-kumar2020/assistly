@@ -22,6 +22,7 @@ const ChatWorkspace = () => {
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [isWaitingForFirstChunk, setIsWaitingForFirstChunk] =
     useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef<boolean>(true);
 
@@ -61,6 +62,10 @@ const ChatWorkspace = () => {
         },
         signal: abortControllerRef.current?.signal,
       });
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setError(error.message);
+      }
     } finally {
       abortControllerRef.current = null;
       setIsGenerating(false);
@@ -100,6 +105,7 @@ const ChatWorkspace = () => {
     );
     setMessages(updatedMessages);
     setIsGenerating(true);
+    setError(null);
     try {
       await sendMessage({
         message: userMessage.content,
@@ -116,6 +122,10 @@ const ChatWorkspace = () => {
         },
         signal: abortControllerRef.current?.signal,
       });
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setError(error.message);
+      }
     } finally {
       abortControllerRef.current = null;
       setIsGenerating(false);
@@ -231,6 +241,18 @@ const ChatWorkspace = () => {
           )}
         </div>
       </div>
+
+      {error && (
+        <div className="mx-auto mb-3 flex w-full max-w-3xl items-center justify-between rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          <span>{error}</span>
+          <button
+            onClick={() => setError(null)}
+            className="ml-3 text-xs hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Composer */}
       <footer className="shrink-0 px-5 pb-5">
