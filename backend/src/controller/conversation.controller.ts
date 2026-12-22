@@ -77,16 +77,18 @@ export const editUserConversationController = async (
       });
     }
 
-    const updatedTitle = await editUserConversationService(title.trim(), id);
-    if (!updatedTitle) {
+    const updatedChat = await editUserConversationService(title.trim(), id);
+    if (!updatedChat) {
       return res.status(404).json({
         message: "No Chat Found",
       });
     }
 
+    const allConversations = await userAllConversation();
+
     return res.status(200).json({
       message: "Chat Updated Successfully",
-      updatedTitle,
+      allConversations,
     });
   } catch (error) {
     console.error(error);
@@ -105,8 +107,8 @@ export const deleteUserConversationController = async (req: Request, res: Respon
         message: "Conversation ID is required",
       });
     }
-    const deletedChats = await deleteUserConversationService(id);
-    if(!deletedChats){
+    const allConversations = await deleteUserConversationService(id);
+    if(!allConversations){
         return res.status(404).json({
             message: "Chat not found"
         });
@@ -114,7 +116,7 @@ export const deleteUserConversationController = async (req: Request, res: Respon
 
     return res.status(200).json({
         message: "Chat deleted successfully",
-        deletedChats
+        allConversations
     })
   } catch (error) {
     console.error(error);

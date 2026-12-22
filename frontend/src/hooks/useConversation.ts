@@ -1,14 +1,10 @@
-import { getAllConversationAPI } from "@/api/conversation.api";
+import {
+  getAllConversationAPI,
+  editUserConversationAPI,
+  deleteUserConversationAPI,
+} from "@/api/conversation.api";
+import type { ALL_CONVERSATION, HOOK_PROP } from "@/types/chat.types";
 import { useEffect, useState } from "react";
-
-type ALL_CONVERSATION = {
-   id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-}
-
-
 
 const useConverstaions = () => {
   const [conversations, setConversations] = useState<ALL_CONVERSATION[]>([]);
@@ -22,26 +18,63 @@ const useConverstaions = () => {
       const response = await getAllConversationAPI();
       setConversations(response.allConversations);
     } catch (error) {
-        if (error instanceof Error) {
-            console.error(error.message);
-            setError(error.message)
+      if (error instanceof Error) {
+        console.error(error.message);
+        setError(error.message);
       }
-    }finally{
-        setLoading(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function editConversation({ updatedChatName, toggleId }: HOOK_PROP) {
+    try {
+      setLoading(true);
+      setError("");
+      const title = updatedChatName;
+      if(toggleId === null) return;
+      const id = toggleId ;
+      const response = await editUserConversationAPI(title, id );
+      setConversations(response.allConversations);
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(error.message);
+        setError(error.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteUserConversation(id: string) {
+    try {
+      setLoading(true);
+      setError("");
+      const response = await deleteUserConversationAPI(id);
+      setConversations(response.allConversations);
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(error.message);
+        setError(error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
- fetchConversations()
-  },[]);
+    fetchConversations();
+  }, []);
 
   return {
     loading,
     conversations,
     error,
-    fetchConversations
-  }
+    fetchConversations,
+    editConversation,
+    deleteUserConversation,
+  };
 };
 
 export default useConverstaions;

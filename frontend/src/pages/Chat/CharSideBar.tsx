@@ -1,8 +1,36 @@
 import useConverstaions from "@/hooks/useConversation";
-import { Plus, Search, Pencil, Trash, MessageSquare } from "lucide-react";
+
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash,
+  MessageSquare,
+  Check,
+  X,
+} from "lucide-react";
+import { useState } from "react";
 
 const ChatSidebar = () => {
-  const { conversations, loading, error } = useConverstaions();
+  const { conversations, loading, error, editConversation } =
+    useConverstaions();
+  const [toggleId, setToggleId] = useState<string | null>(null);
+  const [updatedChatName, setUpdatedChatName] = useState<string>("");
+
+  const handleToggleEdit = (id: string, title: string) => {
+    setToggleId((prev) => (prev === id ? null : id));
+    setUpdatedChatName(title);
+  };
+
+
+  const handleCancelUpdate = () => {
+    setToggleId(null);
+  }
+
+  const handleUpdateChat = async () => {
+    await editConversation({updatedChatName, toggleId});
+    setToggleId(null);
+  }
 
   return (
     <aside className="hidden w-65 shrink-0 flex-col border-r border-white/10 bg-[#171717] px-4 py-4 md:flex">
@@ -44,28 +72,53 @@ const ChatSidebar = () => {
         {!loading &&
           !error &&
           conversations.map((conversation) => (
-            <button
+            <div
               key={conversation.id}
               className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs text-neutral-400 transition hover:bg-white/5 hover:text-white"
             >
-               <MessageSquare size={13} className="shrink-0 opacity-60" />
-           
+              <MessageSquare size={13} className="shrink-0 opacity-60" />
+
               <span className="min-w-0 flex-1 truncate cursor-pointer">
-                {conversation.title}
+                {toggleId === conversation.id ? (
+                  <input
+                    type="text"
+                    value={updatedChatName}
+                    onChange={(e) => setUpdatedChatName(e.target.value)}
+                  />
+                ) : (
+                  conversation.title
+                )}
               </span>
 
-       
               <span className="flex shrink-0 items-center gap-2">
-                <Pencil
-                  width={14}
-                  className="cursor-pointer hover:text-red-400"
-                />
+                {toggleId === conversation.id ? (
+                  <>
+                    <Check
+                      onClick={handleUpdateChat}
+                      width={14}
+                      className="cursor-pointer hover:text-red-400"
+                    />
+                    <X
+                      onClick={handleCancelUpdate}
+                      width={14}
+                      className="cursor-pointer hover:text-red-400"
+                    />
+                  </>
+                ) : (
+                  <Pencil
+                    onClick={() =>
+                      handleToggleEdit(conversation.id, conversation.title)
+                    }
+                    width={14}
+                    className="cursor-pointer hover:text-red-400"
+                  />
+                )}
                 <Trash
                   width={14}
                   className="cursor-pointer hover:text-red-400"
                 />
               </span>
-            </button>
+            </div>
           ))}
       </div>
 

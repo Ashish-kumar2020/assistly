@@ -30,5 +30,5 @@ export const deleteUserConversationService = async (id: string) => {
   const result = await pool.query(
     `DELETE FROM CONVERSATION where id = $1 RETURNING *`,[id]
   );
-  return result.rows[0];
+  return result.rows[0]
 }

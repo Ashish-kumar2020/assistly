@@ -1,0 +1,27 @@
+export type ALL_CONVERSATION = {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CONVERSATION_RESPONSE = {
+  message: string;
+  allConversations: ALL_CONVERSATION[];
+};
+
+export type EDIT_CONVERSATION_RESPONSE = {
+  message: string;
+  updatedConversation: ALL_CONVERSATION[];
+};
+
+export type DELETE_CONVERSATION_RESPONSE = {
+    message: string;
+    deletedConversation: ALL_CONVERSATION[];
+}
+
+
+export type HOOK_PROP = {
+    toggleId: string |null,
+    updatedChatName: string
+}
