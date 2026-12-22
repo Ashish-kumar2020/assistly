@@ -10,13 +10,22 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import ChatModal from "./ChatModal";
 
 const ChatSidebar = () => {
-  const { conversations, loading, error, editConversation, deleteUserConversation } =
-    useConverstaions();
+  const {
+    conversations,
+    loading,
+    error,
+    editConversation,
+    deleteUserConversation,
+    createNewChat
+  } = useConverstaions();
+
   const [toggleId, setToggleId] = useState<string | null>(null);
   const [updatedChatName, setUpdatedChatName] = useState<string>("");
-
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  // const [newChatName, setNewChatName] = useState<string>("");
   const handleToggleEdit = (id: string, title: string) => {
     setToggleId((prev) => (prev === id ? null : id));
     setUpdatedChatName(title);
@@ -31,11 +40,20 @@ const ChatSidebar = () => {
     setToggleId(null);
   };
 
-
   const handleDeleteChat = async (id: string) => {
-    await deleteUserConversation(id)
-  }
+    await deleteUserConversation(id);
+  };
 
+  const toggleChatModal = () => {
+    setIsModalOpen((prev) => !prev);
+  };
+
+  const handleAddNewChat = async (title: string) => {
+    console.log("New chat:", title);
+    // setNewChatName(title);
+    await createNewChat(title);
+    setIsModalOpen(false);
+  };
   return (
     <aside className="hidden w-65 shrink-0 flex-col border-r border-white/10 bg-[#171717] px-4 py-4 md:flex">
       <div className="flex items-center justify-between">
@@ -43,7 +61,10 @@ const ChatSidebar = () => {
           Lumora
         </h2>
 
-        <button className="flex items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-xs text-neutral-300 transition hover:bg-white/10">
+        <button
+          className="flex cursor-pointer items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-xs text-neutral-300 transition hover:bg-white/10"
+          onClick={toggleChatModal}
+        >
           <Plus size={13} />
           New chat
         </button>
@@ -82,7 +103,7 @@ const ChatSidebar = () => {
             >
               <MessageSquare size={13} className="shrink-0 opacity-60" />
 
-             <div className="min-w-0 flex-1 cursor-pointer">
+              <div className="min-w-0 flex-1 cursor-pointer">
                 {toggleId === conversation.id ? (
                   <input
                     type="text"
@@ -120,7 +141,7 @@ const ChatSidebar = () => {
                   />
                 )}
                 <Trash
-                onClick={() => handleDeleteChat(conversation.id)}
+                  onClick={() => handleDeleteChat(conversation.id)}
                   width={14}
                   className="cursor-pointer hover:text-red-400"
                 />
@@ -133,6 +154,16 @@ const ChatSidebar = () => {
         <p className="text-xs font-medium text-neutral-300">Personal Studio</p>
         <p className="mt-1 text-xs text-neutral-500">Ashish Kumar Singh</p>
       </div>
+
+      {isModalOpen && (
+        <ChatModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onCreate={(title) => {
+            handleAddNewChat(title);
+          }}
+        />
+      )}
     </aside>
   );
 };

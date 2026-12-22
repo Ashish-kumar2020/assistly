@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import {
-    deleteUserConversationService,
+  deleteUserConversationService,
   editUserConversationService,
   userAllConversation,
   userConversationService,
@@ -18,9 +18,16 @@ export const createConversationController = async (
       });
     }
     const conversationData = await userConversationService(title.trim());
+    if (!conversationData) {
+      return res.status(500).json({
+        message: "Failed to create conversation",
+      });
+    }
+    const allConversations = await userAllConversation();
+
     return res.status(201).json({
       message: "Conversation Added Successfully",
-      conversationData,
+      allConversations,
     });
   } catch (error) {
     console.error(error);
@@ -99,7 +106,10 @@ export const editUserConversationController = async (
 };
 
 // DELETE CONVERSATION
-export const deleteUserConversationController = async (req: Request, res: Response) => {
+export const deleteUserConversationController = async (
+  req: Request,
+  res: Response,
+) => {
   try {
     const { id } = req.params;
     if (typeof id !== "string" || !id.trim()) {
@@ -108,17 +118,17 @@ export const deleteUserConversationController = async (req: Request, res: Respon
       });
     }
     const deletedChat = await deleteUserConversationService(id);
-    if(!deletedChat){
-        return res.status(404).json({
-            message: "Chat not found"
-        });
+    if (!deletedChat) {
+      return res.status(404).json({
+        message: "Chat not found",
+      });
     }
     const allConversations = await userAllConversation();
 
     return res.status(200).json({
-        message: "Chat deleted successfully",
-        allConversations
-    })
+      message: "Chat deleted successfully",
+      allConversations,
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({

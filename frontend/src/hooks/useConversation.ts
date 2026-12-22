@@ -2,6 +2,7 @@ import {
   getAllConversationAPI,
   editUserConversationAPI,
   deleteUserConversationAPI,
+  createConversationAPI,
 } from "@/api/conversation.api";
 import type { ALL_CONVERSATION, HOOK_PROP } from "@/types/chat.types";
 import { useEffect, useState } from "react";
@@ -10,6 +11,22 @@ const useConverstaions = () => {
   const [conversations, setConversations] = useState<ALL_CONVERSATION[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState("");
+
+  async function createNewChat(title: string) {
+    try {
+      setLoading(true);
+      setError("");
+      const response = await createConversationAPI(title);
+      setConversations(response.allConversations);
+    } catch (error) {
+      if (error instanceof Error) {
+        console.error(error.message);
+        setError(error.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function fetchConversations() {
     try {
@@ -32,9 +49,9 @@ const useConverstaions = () => {
       setLoading(true);
       setError("");
       const title = updatedChatName;
-      if(toggleId === null) return;
-      const id = toggleId ;
-      const response = await editUserConversationAPI(title, id );
+      if (toggleId === null) return;
+      const id = toggleId;
+      const response = await editUserConversationAPI(title, id);
       setConversations(response.allConversations);
     } catch (error) {
       if (error instanceof Error) {
@@ -74,6 +91,7 @@ const useConverstaions = () => {
     fetchConversations,
     editConversation,
     deleteUserConversation,
+    createNewChat,
   };
 };
 
