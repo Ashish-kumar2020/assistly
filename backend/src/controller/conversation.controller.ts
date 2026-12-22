@@ -28,6 +28,7 @@ export const createConversationController = async (
     return res.status(201).json({
       message: "Conversation Added Successfully",
       allConversations,
+      conversationData
     });
   } catch (error) {
     console.error(error);

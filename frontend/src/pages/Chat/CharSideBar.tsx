@@ -9,9 +9,9 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ChatModal from "./ChatModal";
-import type { CHATSIDEBAR_PROP } from "@/types/chat.types";
+import type { ALL_CONVERSATION, CHATSIDEBAR_PROP } from "@/types/chat.types";
 
 const ChatSidebar = ({
   activeConversationId,
@@ -28,8 +28,11 @@ const ChatSidebar = ({
 
   const [toggleId, setToggleId] = useState<string | null>(null);
   const [updatedChatName, setUpdatedChatName] = useState<string>("");
+  const [currConversation, setcurrConversation] = useState<ALL_CONVERSATION[]>(
+    [],
+  );
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  // const [newChatName, setNewChatName] = useState<string>("");
+  const [searchChat, setSearchChat] = useState<string>("");
   const handleToggleEdit = (id: string, title: string) => {
     setToggleId((prev) => (prev === id ? null : id));
     setUpdatedChatName(title);
@@ -55,13 +58,29 @@ const ChatSidebar = ({
   const handleAddNewChat = async (title: string) => {
     console.log("New chat:", title);
     // setNewChatName(title);
-    await createNewChat(title);
-    setIsModalOpen(false);
+    const newConversation = await createNewChat(title);
+    if (newConversation) {
+      setIsModalOpen(false);
+      setActiveConversationId(newConversation.id);
+    }
   };
 
   const handleActiveChatScreen = (id: string) => {
     setActiveConversationId(id);
   };
+
+  const handleSearchChat = (searched: string) => {
+    setSearchChat(searched);
+    const filteredSearch = conversations.filter((con) =>
+      con.title.toLowerCase().includes(searched.trim().toLowerCase()),
+    );
+    setcurrConversation(filteredSearch);
+  };
+
+  useEffect(() => {
+    setcurrConversation(conversations);
+  }, [conversations]);
+
   return (
     <aside className="hidden w-65 shrink-0 flex-col border-r border-white/10 bg-[#171717] px-4 py-4 md:flex">
       <div className="flex items-center justify-between">
@@ -84,6 +103,8 @@ const ChatSidebar = ({
         <input
           placeholder="Search chats..."
           className="w-full bg-transparent text-xs text-white outline-none placeholder:text-neutral-500"
+          value={searchChat}
+          onChange={(e) => handleSearchChat(e.target.value)}
         />
       </div>
 
@@ -104,7 +125,7 @@ const ChatSidebar = ({
 
         {!loading &&
           !error &&
-          conversations.map((conversation) => (
+          currConversation.map((conversation) => (
             <div
               key={conversation.id}
               className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition ${

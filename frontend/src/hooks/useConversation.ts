@@ -18,6 +18,7 @@ const useConverstaions = () => {
       setError("");
       const response = await createConversationAPI(title);
       setConversations(response.allConversations);
+      return response.allConversations
     } catch (error) {
       if (error instanceof Error) {
         console.error(error.message);
