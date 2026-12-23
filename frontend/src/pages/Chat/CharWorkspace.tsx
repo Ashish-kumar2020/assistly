@@ -149,7 +149,7 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
        
         id:assistantMessage.id
       }
-      await editChats(assistantData.content, assistantData.id)
+      await editChats(assistantData.id,assistantData.content,)
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
         setError(error.message);

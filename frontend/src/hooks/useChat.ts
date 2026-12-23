@@ -53,7 +53,14 @@ const useChats = () => {
        setLoading(true);
       setError("");
       const response = await updateAssistantChat(id, content);
-      setChat(response.userChats);
+      setChat((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, content: response.userChatsgit .content }
+          : item
+      )
+    );
+
     } catch (error) {
       if (error instanceof Error) {
         console.error(error.message);
