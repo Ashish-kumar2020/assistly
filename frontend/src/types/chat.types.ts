@@ -5,6 +5,13 @@ export type ALL_CONVERSATION = {
   updated_at: string;
 };
 
+export type CHAT_DATA = {
+  id: string;
+  content: string;
+  created_at: string;
+  role: "user" | "assistant"
+}
+
 export type CONVERSATION_RESPONSE = {
   message: string;
   allConversations: ALL_CONVERSATION[];
@@ -32,4 +39,15 @@ export type CHATWORKSPACE_PROP = {
 export type CHATSIDEBAR_PROP = {
   activeConversationId: string,
   setActiveConversationId: React.Dispatch<React.SetStateAction<string>>
+}
+
+
+export type ASSISTANT_USER_CHAT = {
+  message: string,
+  userChats: CHAT_DATA[]
+}
+
+export type EDIT_ASSISTANT_CHAT = {
+  message: string,
+  userChats: CHAT_DATA[]
 }

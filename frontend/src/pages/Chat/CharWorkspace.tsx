@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import type { CHATWORKSPACE_PROP } from "@/types/chat.types";
+import useChats from "@/hooks/useChat";
 
 type ChatMessage = {
   id: string;
@@ -17,8 +18,7 @@ type ChatMessage = {
   content: string;
 };
 
-const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
-
+const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -30,10 +30,11 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-
+  const {  chat, fetchChats, saveChats, editChats } = useChats();
 
   const handleSendMessage = async () => {
     if (!message.trim()) return;
+    if(!activeConversationId) return;
     setIsGenerating(true);
     setIsWaitingForFirstChunk(true);
     abortControllerRef.current = new AbortController();
@@ -51,10 +52,18 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
     setMessage("");
 
     try {
+      const userData = {
+        content: message,
+        role: "user" as const,
+        conversation_id: activeConversationId
+      }
+      // 
+       let finalMessage = "";
       await sendMessage({
         message: userMessage,
         url: "http://localhost:4000/user-prompt/prompt",
         onChunk: (chunk) => {
+          finalMessage += chunk
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantId
@@ -66,6 +75,13 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
         },
         signal: abortControllerRef.current?.signal,
       });
+      const assistantData = {
+        content : finalMessage,
+        role: "assistant" as const,
+        conversation_id: activeConversationId
+      }
+      await saveChats(userData.content, userData.role, userData.conversation_id);
+      await saveChats(assistantData.content,assistantData.role, assistantData.conversation_id)
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
         setError(error.message);
@@ -111,10 +127,12 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
     setIsGenerating(true);
     setError(null);
     try {
+      let finalMessage = "";
       await sendMessage({
         message: userMessage.content,
         url: "http://localhost:4000/user-prompt/prompt",
         onChunk: (chunk) => {
+          finalMessage += chunk;
           setMessages((prev) =>
             prev.map((msg) =>
               msg.id === assistantMessage.id
@@ -126,6 +144,12 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
         },
         signal: abortControllerRef.current?.signal,
       });
+       const assistantData = {
+        content : finalMessage,
+       
+        id:assistantMessage.id
+      }
+      await editChats(assistantData.content, assistantData.id)
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
         setError(error.message);
@@ -156,7 +180,24 @@ const ChatWorkspace = ({activeConversationId}: CHATWORKSPACE_PROP) => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessage("");
     setMessages([]);
-  },[activeConversationId])
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    if (!activeConversationId) return;
+
+    fetchChats(activeConversationId);
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMessages(
+      chat.map((item) => ({
+        id: item.id,
+        role: item.role,
+        content: item.content,
+      })),
+    );
+  }, [chat]);
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-[#0D0D0D] text-white">
