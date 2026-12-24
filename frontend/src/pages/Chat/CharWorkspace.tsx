@@ -61,6 +61,7 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
        let finalMessage = "";
       await sendMessage({
         message: userMessage,
+        conversation_id: activeConversationId,
         url: "http://localhost:4000/user-prompt/prompt",
         onChunk: (chunk) => {
           finalMessage += chunk
@@ -130,6 +131,7 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
       let finalMessage = "";
       await sendMessage({
         message: userMessage.content,
+        conversation_id: activeConversationId,
         url: "http://localhost:4000/user-prompt/prompt",
         onChunk: (chunk) => {
           finalMessage += chunk;

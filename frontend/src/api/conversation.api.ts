@@ -8,6 +8,7 @@ const BASE_URL = "http://localhost:4000";
 export const createConversationAPI = async (title: string) => {
   const response = await fetch(`${BASE_URL}/conversation`, {
     method: "POST",
+     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -24,6 +25,7 @@ export const getAllConversationAPI =
   async (): Promise<CONVERSATION_RESPONSE> => {
     const response = await fetch(`${BASE_URL}/conversation`, {
       method: "GET",
+       credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -40,6 +42,7 @@ export const editUserConversationAPI = async (
 ): Promise<CONVERSATION_RESPONSE> => {
   const response = await fetch(`${BASE_URL}/conversation/${id}`, {
     method: "PATCH",
+     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -56,6 +59,7 @@ export const deleteUserConversationAPI = async (
 ): Promise<CONVERSATION_RESPONSE> => {
   const response = await fetch(`${BASE_URL}/conversation/${id}`, {
     method: "DELETE",
+     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -77,6 +81,7 @@ export const saveUserAssistantChatAPI = async (
   };
   const response = await fetch(`${BASE_URL}/chats/${converstaion_id}`, {
     method: "POST",
+     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
@@ -93,6 +98,7 @@ export const getAllUserAssistantChat = async (
 ): Promise<ASSISTANT_USER_CHAT> => {
   const response = await fetch(`${BASE_URL}/chats/${conversation_id}`, {
     method: "GET",
+     credentials: "include",
   });
   if (!response.ok) {
     throw new Error("Failed to fetch conversation");
@@ -103,6 +109,7 @@ export const getAllUserAssistantChat = async (
 export const updateAssistantChat = async (id: string, content: string) => {
   const response = await fetch(`${BASE_URL}/chats/${id}`, {
     method: "PATCH",
+     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },

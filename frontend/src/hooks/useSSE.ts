@@ -3,18 +3,20 @@ type API_PROP = {
   url: string;
   onChunk: (chunk: string) => void;
   signal: AbortSignal
+  conversation_id: string
 };
 
-const sendMessage = async ({ message, url, onChunk,signal }: API_PROP) => {
+const sendMessage = async ({ message, url, onChunk,signal, conversation_id}: API_PROP) => {
   // const controller = new AbortController();
   // const signal = controller.signal;
   try {
     const response = await fetch(url, {
       method: "POST",
+       credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message,conversation_id }),
       signal,
     });
     if (!response.ok) {

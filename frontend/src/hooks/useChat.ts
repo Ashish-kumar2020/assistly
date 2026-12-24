@@ -56,7 +56,7 @@ const useChats = () => {
       setChat((prev) =>
       prev.map((item) =>
         item.id === id
-          ? { ...item, content: response.userChatsgit .content }
+          ? { ...item, content: response.userChats.content }
           : item
       )
     );
