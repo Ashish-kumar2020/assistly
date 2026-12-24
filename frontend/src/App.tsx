@@ -1,6 +1,7 @@
 
 import './App.css'
-import WorkspaceLayout from './layout/WorkspaceLayout'
+import AuthPage from './pages/Auth/AuthPage'
+// import WorkspaceLayout from './layout/WorkspaceLayout'
 
 
 
@@ -11,7 +12,8 @@ function App() {
 
   return (
    <>
-  <WorkspaceLayout/>
+  {/* <WorkspaceLayout/> */}
+  <AuthPage/>
    </>
   )
 }

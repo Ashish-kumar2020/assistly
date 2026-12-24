@@ -7,6 +7,7 @@ import chatRoute from "./route/chats.route.js";
 import cookieParser from 'cookie-parser';
 import profileRoute from "./route/profile.route.js";
 import { authMiddleware } from "./middleware/auth.middleware.js";
+import userRoute from "./route/user.route.js";
 
 const app = express();
 
@@ -26,6 +27,8 @@ app.use("/user-prompt", authMiddleware, promptRoute);
 app.use("/conversation", authMiddleware, conversationRoute);
 app.use("/chats", authMiddleware, chatRoute);
 app.use("/settings", authMiddleware, profileRoute);
+app.use("/user",userRoute);
+
 
 app.get("/api/health", (_req, res) => {
   res.status(200).json({
