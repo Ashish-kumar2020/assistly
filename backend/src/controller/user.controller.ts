@@ -1,6 +1,10 @@
 import type { Request, Response } from "express";
-import { createUserService, loginUserService  } from "../service/user.service.js";
+import {
+  createUserService,
+  loginUserService,
+} from "../service/user.service.js";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
 const SALT_ROUNDS = 10;
 
@@ -63,38 +67,54 @@ export const loginUserController = async (req: Request, res: Response) => {
     const { email, password } = req.body;
     if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
-        message: "All fields are required",
+        message: "Invalid email or password",
       });
     }
     if (typeof password !== "string" || !password.trim()) {
       return res.status(400).json({
-        message: "All fields are required",
+        message: "Invalid email or password",
       });
     }
 
     const userCred = await loginUserService(email.trim().toLowerCase());
-    if(!userCred){
-        return res.status(401).json({
-            message: "No User Found, Please Signup",
-            userCred: []
-        })
+    if (!userCred) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+        userCred: [],
+      });
     }
 
     const matchedPassword = await bcrypt.compare(password, userCred.password);
-    if(!matchedPassword){
-        return res.status(401).json({
-            message: "Invalid Credentails"
-        })
+    if (!matchedPassword) {
+      return res.status(401).json({
+        message: "Invalid Credentails",
+      });
+    }
+    const secret = process.env.JWT_SECRET;
+
+    if (!secret) {
+      throw new Error("JWT_SECRET is not configured");
     }
 
+    const token = jwt.sign({ id: userCred.id }, secret, {
+      expiresIn: "2h",
+    });
+
+    res.cookie("access_token", token, {
+      httpOnly: true, 
+      secure: process.env.NODE_ENV === "production", 
+      sameSite: "lax", 
+      maxAge: 60 * 60 * 2000, 
+    });
+
     return res.status(200).json({
-        message: "User Verified Successfully",
-        userData: {
-            id: userCred.id,
-            name: userCred.name,
-            email: userCred.email
-        }
-    })
+      message: "User Verified Successfully",
+      userData: {
+        id: userCred.id,
+        name: userCred.name,
+        email: userCred.email,
+      }
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({

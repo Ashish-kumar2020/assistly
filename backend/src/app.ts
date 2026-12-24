@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import promptRoute from "./route/getPrompt.route.js";
 import conversationRoute from "./route/conversation.route.js";
 import chatRoute from "./route/chats.route.js";
+import cookieParser from 'cookie-parser';
 
 const app = express();
 
@@ -14,6 +15,8 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
+
+app.use(cookieParser());
 
 app.use(express.json());
 app.use("/user-prompt",promptRoute);
