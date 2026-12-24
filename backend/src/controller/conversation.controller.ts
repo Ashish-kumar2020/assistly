@@ -12,18 +12,24 @@ export const createConversationController = async (
 ) => {
   try {
     const { title } = req.body;
+    const userId = req.user?.id;
+     if (typeof userId !== "string" || !userId.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         message: "Chat Title is required",
       });
     }
-    const conversationData = await userConversationService(title.trim());
+    const conversationData = await userConversationService(title.trim(),userId);
     if (!conversationData) {
       return res.status(500).json({
         message: "Failed to create conversation",
       });
     }
-    const allConversations = await userAllConversation();
+    const allConversations = await userAllConversation(userId);
 
     return res.status(201).json({
       message: "Conversation Added Successfully",
@@ -45,7 +51,13 @@ export const getAllConversationController = async (
   res: Response,
 ) => {
   try {
-    const allConversations = await userAllConversation();
+    const userId = req.user?.id;
+     if (typeof userId !== "string" || !userId.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
+    const allConversations = await userAllConversation(userId);
     if (allConversations.length === 0) {
       return res.status(200).json({
         message: "No Conversation Found",
@@ -74,6 +86,12 @@ export const editUserConversationController = async (
   try {
     const { title } = req.body;
     const { id } = req.params;
+    const userId = req.user?.id;
+     if (typeof userId !== "string" || !userId.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
     if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         message: "Chat Title is required",
@@ -85,14 +103,14 @@ export const editUserConversationController = async (
       });
     }
 
-    const updatedChat = await editUserConversationService(title.trim(), id);
+    const updatedChat = await editUserConversationService(title.trim(), id,userId);
     if (!updatedChat) {
       return res.status(404).json({
         message: "No Chat Found",
       });
     }
 
-    const allConversations = await userAllConversation();
+    const allConversations = await userAllConversation(userId);
 
     return res.status(200).json({
       message: "Chat Updated Successfully",
@@ -113,18 +131,24 @@ export const deleteUserConversationController = async (
 ) => {
   try {
     const { id } = req.params;
+    const userId = req.user?.id;
+     if (typeof userId !== "string" || !userId.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
     if (typeof id !== "string" || !id.trim()) {
       return res.status(400).json({
         message: "Conversation ID is required",
       });
     }
-    const deletedChat = await deleteUserConversationService(id);
+    const deletedChat = await deleteUserConversationService(id,userId);
     if (!deletedChat) {
       return res.status(404).json({
         message: "Chat not found",
       });
     }
-    const allConversations = await userAllConversation();
+    const allConversations = await userAllConversation(userId);
 
     return res.status(200).json({
       message: "Chat deleted successfully",

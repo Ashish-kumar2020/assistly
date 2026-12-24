@@ -13,6 +13,13 @@ export const saveUserAssistantChatController = async (
   try {
     const { conversation_id } = req.params;
     const { content, role } = req.body;
+    const user_id = req.user?.id;
+
+    if (typeof user_id !== "string" || !user_id.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
     if (typeof content !== "string" || !content.trim()) {
       return res.status(400).json({
         message: "Content is required",
@@ -35,14 +42,15 @@ export const saveUserAssistantChatController = async (
       content,
       role,
       conversation_id,
+      user_id,
     );
     if (!savedChats) {
-      return res.status(400).json({
+      return res.status(404).json({
         message: "Failed to add the chat",
       });
     }
 
-    const userChats = await getAllChatService(conversation_id);
+    const userChats = await getAllChatService(conversation_id, user_id);
 
     return res.status(201).json({
       message: "Chat Added Successfully",
@@ -63,22 +71,32 @@ export const getAllUserAssistantChatController = async (
 ) => {
   try {
     const { conversation_id } = req.params;
+    const user_id = req.user?.id;
+
+    if (typeof user_id !== "string" || !user_id.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
     if (typeof conversation_id !== "string" || !conversation_id.trim()) {
       return res.status(400).json({
         message: "Conversation ID is required",
       });
     }
 
-    const userChats = await getAllChatService(conversation_id);
-    if (userChats.length === 0) {
-      return res.status(200).json({
-        message: "No Conversation Found",
-        userChats: [],
+    const userChats = await getAllChatService(conversation_id, user_id);
+
+    if (userChats === null) {
+      return res.status(404).json({
+        message: "Conversation not found",
       });
     }
 
     return res.status(200).json({
-      message: "All Chats Fetched Successfully",
+      message:
+        userChats.length === 0
+          ? "No Messages Found"
+          : "All Chats Fetched Successfully",
       userChats,
     });
   } catch (error) {
@@ -97,6 +115,13 @@ export const updateAssistantMessageController = async (
   try {
     const { id } = req.params;
     const { content } = req.body;
+    const user_id = req.user?.id;
+
+    if (typeof user_id !== "string" || !user_id.trim()) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
 
     if (typeof id !== "string" || !id.trim()) {
       return res.status(400).json({
@@ -109,17 +134,21 @@ export const updateAssistantMessageController = async (
       });
     }
 
-    const userChats = await updateExistingChatService(id, content.trim());
-    if(!userChats){
+    const userChats = await updateExistingChatService(
+      id,
+      content.trim(),
+      user_id,
+    );
+    if (!userChats) {
       return res.status(404).json({
-        message: "Message ID not found"
+        message: "Message ID not found",
       });
-    };
+    }
 
     return res.status(200).json({
       message: "Message updated successfully",
-      userChats
-    })
+      userChats,
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({

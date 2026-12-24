@@ -5,12 +5,20 @@ import ollama, {
   type AbortableAsyncIterator,
 } from "ollama";
 
-const chatHistory = [
-  { role: "system", content: "You are a helpful, concise assistant" },
-];
+import {
+  getAllChatService,
+  saveUserAssistantChatService,
+} from "../service/chat.service.js";
 
-export const getMessageController = async (req: Request, res: Response) => {
+const SYSTEM_PROMPT =
+  "You are Lumora, a helpful, intelligent and concise AI assistant. Always prioritize correctness, clarity, and usefulness.";
+
+export const getMessageController = async (
+  req: Request,
+  res: Response,
+) => {
   let response: AbortableAsyncIterator<ChatResponse> | null = null;
+
   const controller = new AbortController();
 
   const abortGeneration = () => {
@@ -28,16 +36,85 @@ export const getMessageController = async (req: Request, res: Response) => {
   });
 
   try {
-    const { message } = req.body;
+    const { message, conversation_id } = req.body;
+    const userId = req.user?.id;
 
-    if (!message) {
+    // Authentication validation
+    if (!userId) {
+      return res.status(401).json({
+        message: "User is unauthorized",
+      });
+    }
+
+    // Request validation
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         message: "Message is required",
       });
     }
 
-    chatHistory.push({ role: "user", content: message });
+    if (
+      typeof conversation_id !== "string" ||
+      !conversation_id.trim()
+    ) {
+      return res.status(400).json({
+        message: "Conversation ID is required",
+      });
+    }
 
+    const trimmedMessage = message.trim();
+
+    // Verify conversation ownership
+    const existingChats = await getAllChatService(
+      conversation_id,
+      userId,
+    );
+
+    if (existingChats === null) {
+      return res.status(404).json({
+        message: "Conversation not found",
+      });
+    }
+
+    // Save user message
+    const savedUserMessage = await saveUserAssistantChatService(
+      trimmedMessage,
+      "user",
+      conversation_id,
+      userId,
+    );
+
+    if (!savedUserMessage) {
+      return res.status(404).json({
+        message: "Conversation not found",
+      });
+    }
+
+    // Fetch updated conversation history
+    const conversationHistory = await getAllChatService(
+      conversation_id,
+      userId,
+    );
+
+    if (conversationHistory === null) {
+      return res.status(404).json({
+        message: "Conversation not found",
+      });
+    }
+
+    // Prepare Ollama messages
+    const messages = [
+      {
+        role: "system" as const,
+        content: SYSTEM_PROMPT,
+      },
+      ...conversationHistory.map((chat) => ({
+        role: chat.role as "user" | "assistant",
+        content: chat.content,
+      })),
+    ];
+
+    // Start SSE response
     res.writeHead(200, {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
@@ -46,14 +123,14 @@ export const getMessageController = async (req: Request, res: Response) => {
 
     res.flushHeaders();
 
+    // Generate response
     response = await ollama.chat({
       model: process.env.OLLAMA_MODEL || "qwen3:1.7b",
-      messages: chatHistory,
+      messages,
       stream: true,
       think: false,
     });
 
-    // Handle disconnect before Ollama returned the stream.
     if (controller.signal.aborted) {
       response.abort();
       return;
@@ -61,6 +138,7 @@ export const getMessageController = async (req: Request, res: Response) => {
 
     let fullReply = "";
 
+    // Stream response chunks
     for await (const part of response) {
       if (controller.signal.aborted || res.destroyed) {
         response.abort();
@@ -71,9 +149,9 @@ export const getMessageController = async (req: Request, res: Response) => {
 
       if (chunk) {
         fullReply += chunk;
-        console.log(chunk)
+
         res.write(
-          `event: message\ndata: ${JSON.stringify({ chunk })}\n\n`
+          `event: message\ndata: ${JSON.stringify({ chunk })}\n\n`,
         );
       }
     }
@@ -82,14 +160,20 @@ export const getMessageController = async (req: Request, res: Response) => {
       return;
     }
 
-    chatHistory.push({
-      role: "assistant",
-      content: fullReply,
-    });
-
+    // Persist completed assistant response
+    if (fullReply.trim()) {
+      await saveUserAssistantChatService(
+        fullReply,
+        "assistant",
+        conversation_id,
+        userId,
+      );
+    }
 
     res.write(
-      `event: done\ndata: ${JSON.stringify({ success: true })}\n\n`
+      `event: done\ndata: ${JSON.stringify({
+        success: true,
+      })}\n\n`,
     );
 
     res.end();
@@ -106,7 +190,7 @@ export const getMessageController = async (req: Request, res: Response) => {
           `event: server-error\ndata: ${JSON.stringify({
             message: "Something went wrong while generating the response.",
             fatal: true,
-          })}\n\n`
+          })}\n\n`,
         );
 
         res.end();
