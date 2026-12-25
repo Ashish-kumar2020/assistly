@@ -6,7 +6,7 @@ export const editUserProfileController = async (
   res: Response,
 ) => {
   try {
-    const { theme, model } = req.body;
+    const { theme, model, username } = req.body;
     const user_id = req.user?.id;
 
     if (typeof user_id !== "string" || !user_id.trim()) {
@@ -15,7 +15,7 @@ export const editUserProfileController = async (
       });
     }
 
-    const profileData = await editUserProfileService(user_id, theme, model);
+    const profileData = await editUserProfileService(user_id, username, theme, model);
     if (!profileData) {
       return res.status(404).json({
         message: "Failed to update the fields",
@@ -47,8 +47,8 @@ export const getUserProfileSettingsController = async (
       });
     }
 
-    const userProfileSetting = await userProfileSettingService(user_id);
-    if(!userProfileSetting){
+    const profileData = await userProfileSettingService(user_id);
+    if(!profileData){
         return res.status(404).json({
             message: "No settings exists for this user"
         })
@@ -56,7 +56,7 @@ export const getUserProfileSettingsController = async (
 
     return res.status(200).json({
         message: "Setting fetched Successfully",
-        userProfileSetting
+        profileData
     })
   } catch (error) {
     console.error(error);

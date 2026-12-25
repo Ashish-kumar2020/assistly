@@ -23,12 +23,13 @@ export default function AuthPage() {
     try {
       if (isSignup) {
         await userSignup(name.trim(), email.trim(), password);
-        
+        switchMode("login")
       } else {
         await userLogin(email.trim(), password);
+        navigate("/workspace");
       }
 
-      navigate("/");
+      
     } catch {
       // Error is already maintained by useProfile.
     }finally{

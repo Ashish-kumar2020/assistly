@@ -5,8 +5,16 @@ import {
   Bookmark,
   Settings2,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const NavigationRail = () => {
+
+  const navigate = useNavigate();
+
+  const handleSettingPage = () => {
+    navigate("/settings")
+  }
+ 
   return (
     <aside className="hidden w-14 shrink-0 flex-col items-center border-r border-white/10 bg-[#111111] py-4 sm:flex">
 
@@ -32,7 +40,7 @@ const NavigationRail = () => {
 
       {/* Bottom actions */}
       <div className="mt-auto flex flex-col items-center gap-5">
-        <button className="rounded-lg p-2 text-neutral-400 hover:bg-white/10 hover:text-white">
+        <button className="cursor-pointer rounded-lg p-2 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={handleSettingPage}>
           <Settings2 size={19} />
         </button>
 
