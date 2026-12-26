@@ -121,18 +121,18 @@ export const getMessageController = async (
     }
 
     // Save user message
-    const savedUserMessage = await saveUserAssistantChatService(
-      trimmedMessage,
-      "user",
-      conversation_id,
-      userId,
-    );
+    // const savedUserMessage = await saveUserAssistantChatService(
+    //   trimmedMessage,
+    //   "user",
+    //   conversation_id,
+    //   userId,
+    // );
 
-    if (!savedUserMessage) {
-      return res.status(404).json({
-        message: "Conversation not found",
-      });
-    }
+    // if (!savedUserMessage) {
+    //   return res.status(404).json({
+    //     message: "Conversation not found",
+    //   });
+    // }
 
     // Fetch updated conversation history
     const conversationHistory = await getAllChatService(
