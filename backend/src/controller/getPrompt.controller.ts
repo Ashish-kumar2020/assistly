@@ -10,6 +10,11 @@ import {
   saveUserAssistantChatService,
 } from "../service/chat.service.js";
 
+import {
+  getSelectedModelService,
+  getInstalledModels,
+} from "../service/modelSelection.service.js";
+
 const SYSTEM_PROMPT =
   "You are Lumora, a helpful, intelligent and concise AI assistant. Always prioritize correctness, clarity, and usefulness.";
 
@@ -76,6 +81,34 @@ export const getMessageController = async (
       });
     }
 
+    // Retrieve selected model from database
+    const selectedModel = await getSelectedModelService(userId);
+
+    if (!selectedModel) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "No AI model selected. Please select an available model.",
+        code: "MODEL_NOT_SELECTED",
+      });
+    }
+
+    // Verify selected model is still installed
+    const installedModels = await getInstalledModels();
+
+    const isModelAvailable = installedModels.some(
+      (model) => model.name === selectedModel,
+    );
+
+    if (!isModelAvailable) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "Your selected model is no longer available. Please select another model.",
+        code: "MODEL_NOT_AVAILABLE",
+      });
+    }
+
     // Save user message
     const savedUserMessage = await saveUserAssistantChatService(
       trimmedMessage,
@@ -123,9 +156,9 @@ export const getMessageController = async (
 
     res.flushHeaders();
 
-    // Generate response
+    // Generate response using database-selected model
     response = await ollama.chat({
-      model: process.env.OLLAMA_MODEL || "qwen3:1.7b",
+      model: selectedModel,
       messages,
       stream: true,
       think: false,
@@ -188,7 +221,8 @@ export const getMessageController = async (
       if (!res.destroyed && !res.writableEnded) {
         res.write(
           `event: server-error\ndata: ${JSON.stringify({
-            message: "Something went wrong while generating the response.",
+            message:
+              "Something went wrong while generating the response.",
             fatal: true,
           })}\n\n`,
         );

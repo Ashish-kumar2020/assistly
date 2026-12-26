@@ -13,3 +13,18 @@ export type USER_PROFILE = {
 };
 
 
+export type OllamaModel = {
+  name: string;
+  model: string;
+  size: number;
+  modified_at: string;
+  digest: string;
+  details: {
+    parent_model: string;
+    format: string;
+    family: string;
+    families: string[] | null;
+    parameter_size: string;
+    quantization_level: string;
+  };
+};

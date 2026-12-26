@@ -30,3 +30,47 @@ export const editUserProfileData = async (username?: string, theme?: string, mod
   }
   return response.json()
 };
+
+
+export const getAllOllamaModels = async() => {
+  const response = await fetch(`${BASE_URL}/settings/models`, {
+    method: "GET",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+  if (!response.ok) {
+    throw new Error("Failed to fetch user profile data");
+  }
+  return response.json();
+}
+
+export const updateSelectedModel = async (model: string) => {
+  const response = await fetch(`${BASE_URL}/settings/model`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({model}),
+  });
+  if(!response.ok){
+    throw new Error("Failed to update User Profile");
+  }
+  return response.json()
+}
+
+export const getSelectedModel = async() => {
+   const response = await fetch(`${BASE_URL}/settings/model`, {
+    method: "GET",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+  if (!response.ok) {
+    throw new Error("Failed to fetch user profile data");
+  }
+  return response.json();
+}
