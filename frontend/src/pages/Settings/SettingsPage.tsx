@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -40,6 +39,7 @@ export default function SettingsPage() {
   const [model, setModel] = useState("");
 
   const [username, setUserName] = useState<string>();
+  const [systemPrompt, setSystemPrompt] = useState("");
 
   // Synchronize saved settings with local form state
   useEffect(() => {
@@ -56,10 +56,17 @@ export default function SettingsPage() {
     }
   }, [settingsData]);
 
+  useEffect(() => {
+    if (settingsData?.system_prompt !== undefined) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSystemPrompt(settingsData.system_prompt ?? "");
+    }
+  }, [settingsData?.system_prompt]);
+
   const handleEditData = async () => {
     try {
       // Update profile and theme
-      await editProfileData(username, theme);
+      await editProfileData(username, theme, model,systemPrompt);
 
       // Update model only when it has changed
       if (model && model !== selectedModel) {
@@ -73,7 +80,6 @@ export default function SettingsPage() {
   return (
     <main className="min-h-screen bg-[#0D0D0D] text-white">
       <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
-
         {/* Header */}
         <header className="flex items-center justify-between border-b border-white/10 pb-6">
           <div className="flex items-center gap-2">
@@ -94,25 +100,20 @@ export default function SettingsPage() {
 
         {/* Page title */}
         <section className="mb-8 mt-10">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Settings
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
           <p className="mt-2 text-sm text-neutral-500">
             Manage your account and customize your AI workspace.
           </p>
         </section>
 
         <div className="space-y-6">
-
           {/* Profile */}
           <section className="rounded-2xl border border-white/10 bg-[#141414] p-6">
             <div className="mb-6 flex items-center gap-3">
               <UserRound size={19} className="text-[#D28A50]" />
 
               <div>
-                <h2 className="text-sm font-semibold">
-                  Profile information
-                </h2>
+                <h2 className="text-sm font-semibold">Profile information</h2>
                 <p className="mt-1 text-xs text-neutral-500">
                   Manage your personal information.
                 </p>
@@ -125,9 +126,7 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <p className="text-sm font-medium">
-                  {settingsData?.username}
-                </p>
+                <p className="text-sm font-medium">{settingsData?.username}</p>
                 <p className="mt-1 text-xs text-neutral-500">
                   Personal account
                 </p>
@@ -135,7 +134,6 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-
               {/* Username */}
               <div>
                 <label className="mb-2 block text-xs text-neutral-400">
@@ -151,8 +149,8 @@ export default function SettingsPage() {
                   <input
                     value={
                       editUserName
-                        ? username ?? ""
-                        : settingsData?.username ?? ""
+                        ? (username ?? "")
+                        : (settingsData?.username ?? "")
                     }
                     disabled={!editUserName}
                     onChange={(e) => setUserName(e.target.value)}
@@ -199,9 +197,7 @@ export default function SettingsPage() {
               <Palette size={19} className="text-[#D28A50]" />
 
               <div>
-                <h2 className="text-sm font-semibold">
-                  Appearance
-                </h2>
+                <h2 className="text-sm font-semibold">Appearance</h2>
                 <p className="mt-1 text-xs text-neutral-500">
                   Choose your preferred workspace theme.
                 </p>
@@ -253,9 +249,7 @@ export default function SettingsPage() {
               <BrainCircuit size={19} className="text-[#D28A50]" />
 
               <div>
-                <h2 className="text-sm font-semibold">
-                  AI preferences
-                </h2>
+                <h2 className="text-sm font-semibold">AI preferences</h2>
                 <p className="mt-1 text-xs text-neutral-500">
                   Configure your default AI model.
                 </p>
@@ -280,10 +274,7 @@ export default function SettingsPage() {
                 </option>
 
                 {availableModels.map((ollamaModel) => (
-                  <option
-                    key={ollamaModel.name}
-                    value={ollamaModel.name}
-                  >
+                  <option key={ollamaModel.name} value={ollamaModel.name}>
                     {ollamaModel.name}
                   </option>
                 ))}
@@ -302,12 +293,39 @@ export default function SettingsPage() {
             {model && (
               <p className="mt-3 text-xs text-neutral-400">
                 Selected model:{" "}
-                <span className="font-medium text-[#D28A50]">
-                  {model}
-                </span>
+                <span className="font-medium text-[#D28A50]">{model}</span>
               </p>
             )}
           </section>
+
+          {/* System Prompt */}
+          <div className="mt-8 border-t border-white/10 pt-6">
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold">System prompt</h3>
+              <p className="mt-1 text-xs text-neutral-500">
+                Customize how Lumora behaves and responds to your messages.
+              </p>
+            </div>
+
+            <textarea
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              maxLength={10000}
+              rows={8}
+              placeholder="Define how you want Lumora to behave..."
+              className="w-full resize-y rounded-lg border border-white/10 bg-[#0D0D0D] p-4 text-sm leading-6 text-white outline-none transition placeholder:text-neutral-600 focus:border-[#D28A50]"
+            />
+
+            <div className="mt-2 flex items-center justify-between">
+              <p className="text-xs text-neutral-500">
+                Instructions are applied to your AI conversations.
+              </p>
+
+              <span className="text-xs text-neutral-500">
+                {systemPrompt.length}/10000
+              </span>
+            </div>
+          </div>
 
           {/* Account */}
           <section className="rounded-2xl border border-white/10 bg-[#141414] p-6">
@@ -332,11 +350,7 @@ export default function SettingsPage() {
           </section>
 
           {/* Error */}
-          {error && (
-            <p className="text-xs text-red-400">
-              {error}
-            </p>
-          )}
+          {error && <p className="text-xs text-red-400">{error}</p>}
 
           {/* Save */}
           <div className="flex justify-end pb-8">
@@ -349,7 +363,6 @@ export default function SettingsPage() {
               {loading ? "Updating Changes..." : "Save Changes"}
             </button>
           </div>
-
         </div>
       </div>
     </main>

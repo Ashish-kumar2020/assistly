@@ -15,8 +15,11 @@ import {
   getInstalledModels,
 } from "../service/modelSelection.service.js";
 
-const SYSTEM_PROMPT =
-  "You are Lumora, a helpful, intelligent and concise AI assistant. Always prioritize correctness, clarity, and usefulness.";
+import {
+  getUserSystemPromptService,
+} from "../service/profile.service.js";
+
+
 
 export const getMessageController = async (
   req: Request,
@@ -44,6 +47,7 @@ export const getMessageController = async (
     const { message, conversation_id } = req.body;
     const userId = req.user?.id;
 
+
     // Authentication validation
     if (!userId) {
       return res.status(401).json({
@@ -66,7 +70,14 @@ export const getMessageController = async (
         message: "Conversation ID is required",
       });
     }
-
+    const systemPrompt = await getUserSystemPromptService(userId);
+    if(!systemPrompt || !systemPrompt.trim()){
+      return res.status(400).json({
+        success: false,
+        message: "System prompt is not configured",
+        code: "SYSTEM_PROMPT_NOT_CONFIGURED"
+      })
+    }
     const trimmedMessage = message.trim();
 
     // Verify conversation ownership
@@ -139,7 +150,7 @@ export const getMessageController = async (
     const messages = [
       {
         role: "system" as const,
-        content: SYSTEM_PROMPT,
+        content: systemPrompt,
       },
       ...conversationHistory.map((chat) => ({
         role: chat.role as "user" | "assistant",
@@ -162,6 +173,11 @@ export const getMessageController = async (
       messages,
       stream: true,
       think: false,
+      options: {
+        temperature: 0.7,  //Balanced creativity and consistency.
+        num_predict: 50,   // Controls the maximum number of output tokens.
+        num_ctx: 2048. //Controls the context window available to the model.
+      }
     });
 
     if (controller.signal.aborted) {

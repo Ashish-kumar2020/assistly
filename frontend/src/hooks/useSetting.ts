@@ -65,12 +65,13 @@ const useSetting = () => {
     username?: string,
     theme?: string,
     model?: string,
+    system_prompt?: string
   ) {
     try {
       startLoading();
       setError("");
 
-      const response = await editUserProfileData(username, theme, model);
+      const response = await editUserProfileData(username, theme, model,system_prompt);
       setSettingsData(response.profileData);
     } catch (error: unknown) {
       if (error instanceof Error) {

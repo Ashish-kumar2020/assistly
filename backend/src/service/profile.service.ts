@@ -1,17 +1,14 @@
 
-import pool from "../config/db.js"
-
-
+import pool from "../config/db.js";
 
 type THEME = "dark" | "light";
-
-
 
 export const editUserProfileService = async (
   user_id: string,
   username?: string,
   theme?: THEME,
   model?: string,
+  system_prompt?: string,
 ) => {
   const client = await pool.connect();
 
@@ -27,9 +24,11 @@ export const editUserProfileService = async (
       );
     }
 
+    
+
     const fields: string[] = [];
     const values: (string | undefined)[] = [];
-
+ 
     if (theme !== undefined) {
       values.push(theme);
       fields.push(`theme = $${values.length}`);
@@ -40,25 +39,43 @@ export const editUserProfileService = async (
       fields.push(`model = $${values.length}`);
     }
 
-    let settingsData = null;
+    if (system_prompt !== undefined) {
+      values.push(system_prompt);
+      fields.push(`system_prompt = $${values.length}`);
+    }
 
     if (fields.length > 0) {
       values.push(user_id);
 
-      const result = await client.query(
+      await client.query(
         `UPDATE user_settings
          SET ${fields.join(", ")}, updated_at = NOW()
-         WHERE user_id = $${values.length}
-         RETURNING id, user_id, theme, model, updated_at`,
+         WHERE user_id = $${values.length}`,
         values,
       );
-
-      settingsData = result.rows[0];
     }
+
+ 
+
+    const updatedProfile = await client.query(
+      `SELECT
+         u.id,
+         u.name AS username,
+         u.email,
+         s.theme,
+         s.model,
+         s.system_prompt,
+         s.updated_at
+       FROM users_data u
+       INNER JOIN user_settings s
+         ON s.user_id = u.id
+       WHERE u.id = $1`,
+      [user_id],
+    );
 
     await client.query("COMMIT");
 
-    return settingsData;
+    return updatedProfile.rows[0] ?? null;
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -67,7 +84,6 @@ export const editUserProfileService = async (
   }
 };
 
-
 export const userProfileSettingService = async (user_id: string) => {
   const result = await pool.query(
     `SELECT
@@ -75,7 +91,8 @@ export const userProfileSettingService = async (user_id: string) => {
        u.name AS username,
        u.email,
        s.theme,
-       s.model
+       s.model,
+       s.system_prompt
      FROM users_data u
      INNER JOIN user_settings s
        ON s.user_id = u.id
@@ -84,4 +101,16 @@ export const userProfileSettingService = async (user_id: string) => {
   );
 
   return result.rows[0] ?? null;
+};
+
+
+export const getUserSystemPromptService = async (user_id: string) => {
+  const result = await pool.query(
+    `SELECT system_prompt
+     FROM user_settings
+     WHERE user_id = $1`,
+    [user_id],
+  );
+
+  return result.rows[0]?.system_prompt ?? null;
 };

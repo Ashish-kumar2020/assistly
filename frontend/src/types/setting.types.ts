@@ -5,6 +5,7 @@ export type PROFILE_DATA = {
   model: string;
   username: string;
   email: string;
+  system_prompt: string
 };
 
 export type USER_PROFILE = {

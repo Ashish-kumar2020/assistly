@@ -16,14 +16,14 @@ export const getUserProfileData = async (): Promise<USER_PROFILE> => {
   return response.json();
 };
 
-export const editUserProfileData = async (username?: string, theme?: string, model?: string): Promise<USER_PROFILE> => {
+export const editUserProfileData = async (username?: string, theme?: string, model?: string,system_prompt?: string): Promise<USER_PROFILE> => {
   const response = await fetch(`${BASE_URL}/settings`, {
     method: "PATCH",
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({username, theme, model}),
+    body: JSON.stringify({username, theme, model,system_prompt}),
   });
   if(!response.ok){
     throw new Error("Failed to update User Profile");
