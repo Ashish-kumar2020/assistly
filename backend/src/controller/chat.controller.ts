@@ -38,12 +38,17 @@ export const saveUserAssistantChatController = async (
       });
     }
 
+   
+
     const savedChats = await saveUserAssistantChatService(
       content,
       role,
       conversation_id,
       user_id,
     );
+
+
+
     if (!savedChats) {
       return res.status(404).json({
         message: "Failed to add the chat",

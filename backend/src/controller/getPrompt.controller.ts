@@ -1,9 +1,5 @@
-
 import type { Request, Response } from "express";
-import ollama, {
-  type ChatResponse,
-  type AbortableAsyncIterator,
-} from "ollama";
+import ollama, { type ChatResponse, type AbortableAsyncIterator } from "ollama";
 
 import {
   getAllChatService,
@@ -15,16 +11,19 @@ import {
   getInstalledModels,
 } from "../service/modelSelection.service.js";
 
-import {
-  getUserSystemPromptService,
-} from "../service/profile.service.js";
+import { getUserSystemPromptService } from "../service/profile.service.js";
 
+let usage = {
+  promptTokens: 0,
+  completionTokens: 0,
+  totalDuration: 0,
+  loadDuration: 0,
+  promptEvalDuration: 0,
+  evalDuration: 0,
+  totalTokens: 0
+};
 
-
-export const getMessageController = async (
-  req: Request,
-  res: Response,
-) => {
+export const getMessageController = async (req: Request, res: Response) => {
   let response: AbortableAsyncIterator<ChatResponse> | null = null;
 
   const controller = new AbortController();
@@ -47,7 +46,6 @@ export const getMessageController = async (
     const { message, conversation_id } = req.body;
     const userId = req.user?.id;
 
-
     // Authentication validation
     if (!userId) {
       return res.status(401).json({
@@ -62,29 +60,23 @@ export const getMessageController = async (
       });
     }
 
-    if (
-      typeof conversation_id !== "string" ||
-      !conversation_id.trim()
-    ) {
+    if (typeof conversation_id !== "string" || !conversation_id.trim()) {
       return res.status(400).json({
         message: "Conversation ID is required",
       });
     }
     const systemPrompt = await getUserSystemPromptService(userId);
-    if(!systemPrompt || !systemPrompt.trim()){
+    if (!systemPrompt || !systemPrompt.trim()) {
       return res.status(400).json({
         success: false,
         message: "System prompt is not configured",
-        code: "SYSTEM_PROMPT_NOT_CONFIGURED"
-      })
+        code: "SYSTEM_PROMPT_NOT_CONFIGURED",
+      });
     }
     const trimmedMessage = message.trim();
 
     // Verify conversation ownership
-    const existingChats = await getAllChatService(
-      conversation_id,
-      userId,
-    );
+    const existingChats = await getAllChatService(conversation_id, userId);
 
     if (existingChats === null) {
       return res.status(404).json({
@@ -98,8 +90,7 @@ export const getMessageController = async (
     if (!selectedModel) {
       return res.status(400).json({
         success: false,
-        message:
-          "No AI model selected. Please select an available model.",
+        message: "No AI model selected. Please select an available model.",
         code: "MODEL_NOT_SELECTED",
       });
     }
@@ -120,19 +111,6 @@ export const getMessageController = async (
       });
     }
 
-    // Save user message
-    // const savedUserMessage = await saveUserAssistantChatService(
-    //   trimmedMessage,
-    //   "user",
-    //   conversation_id,
-    //   userId,
-    // );
-
-    // if (!savedUserMessage) {
-    //   return res.status(404).json({
-    //     message: "Conversation not found",
-    //   });
-    // }
 
     // Fetch updated conversation history
     const conversationHistory = await getAllChatService(
@@ -174,10 +152,10 @@ export const getMessageController = async (
       stream: true,
       think: false,
       options: {
-        temperature: 0.7,  //Balanced creativity and consistency.
-        num_predict: 50,   // Controls the maximum number of output tokens.
-        num_ctx: 2048. //Controls the context window available to the model.
-      }
+        temperature: 0.7, //Balanced creativity and consistency.
+        // num_predict: 50, // Controls the maximum number of output tokens.
+        // num_ctx: 2048, //Controls the context window available to the model.
+      },
     });
 
     if (controller.signal.aborted) {
@@ -199,9 +177,15 @@ export const getMessageController = async (
       if (chunk) {
         fullReply += chunk;
 
-        res.write(
-          `event: message\ndata: ${JSON.stringify({ chunk })}\n\n`,
-        );
+        res.write(`event: message\ndata: ${JSON.stringify({ chunk })}\n\n`);
+      }
+      if (part.done) {
+        usage.loadDuration = part.load_duration;
+        usage.evalDuration = part.eval_duration;
+        usage.promptEvalDuration = part.prompt_eval_duration;
+        usage.promptTokens = part.prompt_eval_count;
+        usage.totalDuration = part.total_duration;
+        usage.completionTokens = part.eval_count;
       }
     }
 
@@ -209,19 +193,27 @@ export const getMessageController = async (
       return;
     }
 
+
     // Persist completed assistant response
     if (fullReply.trim()) {
+      usage.totalTokens = usage.promptTokens + usage.completionTokens;
       await saveUserAssistantChatService(
         fullReply,
         "assistant",
         conversation_id,
         userId,
+       usage,
+       selectedModel,
       );
+
+      console.log(usage)
     }
 
     res.write(
       `event: done\ndata: ${JSON.stringify({
         success: true,
+        usage,
+        model: selectedModel,
       })}\n\n`,
     );
 
@@ -237,8 +229,7 @@ export const getMessageController = async (
       if (!res.destroyed && !res.writableEnded) {
         res.write(
           `event: server-error\ndata: ${JSON.stringify({
-            message:
-              "Something went wrong while generating the response.",
+            message: "Something went wrong while generating the response.",
             fatal: true,
           })}\n\n`,
         );
