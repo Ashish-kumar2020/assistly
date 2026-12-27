@@ -13,15 +13,6 @@ import {
 
 import { getUserSystemPromptService } from "../service/profile.service.js";
 
-let usage = {
-  promptTokens: 0,
-  completionTokens: 0,
-  totalDuration: 0,
-  loadDuration: 0,
-  promptEvalDuration: 0,
-  evalDuration: 0,
-  totalTokens: 0
-};
 
 export const getMessageController = async (req: Request, res: Response) => {
   let response: AbortableAsyncIterator<ChatResponse> | null = null;
@@ -179,14 +170,7 @@ export const getMessageController = async (req: Request, res: Response) => {
 
         res.write(`event: message\ndata: ${JSON.stringify({ chunk })}\n\n`);
       }
-      if (part.done) {
-        usage.loadDuration = part.load_duration;
-        usage.evalDuration = part.eval_duration;
-        usage.promptEvalDuration = part.prompt_eval_duration;
-        usage.promptTokens = part.prompt_eval_count;
-        usage.totalDuration = part.total_duration;
-        usage.completionTokens = part.eval_count;
-      }
+     
     }
 
     if (controller.signal.aborted || res.destroyed) {
@@ -196,24 +180,24 @@ export const getMessageController = async (req: Request, res: Response) => {
 
     // Persist completed assistant response
     if (fullReply.trim()) {
-      usage.totalTokens = usage.promptTokens + usage.completionTokens;
+     
       await saveUserAssistantChatService(
         fullReply,
         "assistant",
         conversation_id,
         userId,
-       usage,
-       selectedModel,
+      
+     
       );
 
-      console.log(usage)
+    
     }
 
     res.write(
       `event: done\ndata: ${JSON.stringify({
         success: true,
-        usage,
-        model: selectedModel,
+        
+      
       })}\n\n`,
     );
 

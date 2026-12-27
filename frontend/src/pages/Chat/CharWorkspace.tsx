@@ -30,94 +30,83 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const {  chat, fetchChats, saveChats, editChats } = useChats();
+  const { chat, fetchChats, saveChats, editChats } = useChats();
   const isGenerationInProgress = useRef(false);
 
   const handleSendMessage = async () => {
-  if (isGenerationInProgress.current) return;
-  if (!message.trim()) return;
-  if (!activeConversationId) return;
+    if (isGenerationInProgress.current) return;
+    if (!message.trim()) return;
+    if (!activeConversationId) return;
 
-  isGenerationInProgress.current = true;
+    isGenerationInProgress.current = true;
 
-  setIsGenerating(true);
-  setIsWaitingForFirstChunk(true);
+    setIsGenerating(true);
+    setIsWaitingForFirstChunk(true);
 
-  abortControllerRef.current = new AbortController();
+    abortControllerRef.current = new AbortController();
 
-  const userMessage = message;
-  const userId = crypto.randomUUID();
-  const assistantId = crypto.randomUUID();
+    const userMessage = message;
+    const userId = crypto.randomUUID();
+    const assistantId = crypto.randomUUID();
 
-  setMessages((prev) => [
-    ...prev,
-    { id: userId, role: "user", content: userMessage },
-    { id: assistantId, role: "assistant", content: "" },
-  ]);
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: "user", content: userMessage },
+      { id: assistantId, role: "assistant", content: "" },
+    ]);
 
-  setMessage("");
+    setMessage("");
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-  try {
-    const userData = {
-      content: message,
-      role: "user" as const,
-      conversation_id: activeConversationId,
-    };
+    try {
+      const userData = {
+        content: message,
+        role: "user" as const,
+        conversation_id: activeConversationId,
+      };
 
-    let finalMessage = "";
+      await sendMessage({
+        message: userMessage,
+        conversation_id: activeConversationId,
+        url: "http://localhost:4000/user-prompt/prompt",
+        onChunk: (chunk) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantId
+                ? { ...msg, content: msg.content + chunk }
+                : msg,
+            ),
+          );
 
-    await sendMessage({
-      message: userMessage,
-      conversation_id: activeConversationId,
-      url: "http://localhost:4000/user-prompt/prompt",
-      onChunk: (chunk) => {
-        finalMessage += chunk;
+          setIsWaitingForFirstChunk(false);
+        },
+        signal: controller.signal,
+      });
 
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantId
-              ? { ...msg, content: msg.content + chunk }
-              : msg,
-          ),
-        );
+      await saveChats(
+        userData.content,
+        userData.role,
+        userData.conversation_id,
+      );
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setError(error.message);
+      }
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
 
-        setIsWaitingForFirstChunk(false);
-      },
-      signal: abortControllerRef.current?.signal,
-    });
-
-    const assistantData = {
-      content: finalMessage,
-      role: "assistant" as const,
-      conversation_id: activeConversationId,
-    };
-
-    await saveChats(
-      userData.content,
-      userData.role,
-      userData.conversation_id,
-    );
-
-    await saveChats(
-      assistantData.content,
-      assistantData.role,
-      assistantData.conversation_id,
-    );
-  } catch (error) {
-    if (error instanceof Error && error.name !== "AbortError") {
-      setError(error.message);
+      setIsGenerating(false);
+      setIsWaitingForFirstChunk(false);
+      isGenerationInProgress.current = false;
     }
-  } finally {
-    abortControllerRef.current = null;
-    setIsGenerating(false);
-    setIsWaitingForFirstChunk(false);
-    isGenerationInProgress.current = false;
-  }
-};
+  };
 
   const handleStopGeneration = () => {
     abortControllerRef.current?.abort();
-    abortControllerRef.current = null;
+
     setIsGenerating(false);
     setIsWaitingForFirstChunk(false);
   };
@@ -133,13 +122,16 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
 
   const handleRegenerate = async (mess: ChatMessage[]) => {
     if (mess.length < 2) return;
-    if (isGenerating) return;
+    if (isGenerationInProgress.current) return;
 
     const assistantMessage = mess[mess.length - 1];
     const userMessage = mess[mess.length - 2];
+
     if (assistantMessage.role !== "assistant" || userMessage.role !== "user") {
       return;
     }
+
+    isGenerationInProgress.current = true;
     abortControllerRef.current = new AbortController();
     setIsWaitingForFirstChunk(true);
     const updatedMessages = mess.map((msg) =>
@@ -148,6 +140,8 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
     setMessages(updatedMessages);
     setIsGenerating(true);
     setError(null);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     try {
       let finalMessage = "";
       await sendMessage({
@@ -165,22 +159,26 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
           );
           setIsWaitingForFirstChunk(false);
         },
-        signal: abortControllerRef.current?.signal,
+        signal: controller.signal,
       });
-       const assistantData = {
-        content : finalMessage,
-       
-        id:assistantMessage.id
-      }
-      await editChats(assistantData.id,assistantData.content,)
+      const assistantData = {
+        content: finalMessage,
+
+        id: assistantMessage.id,
+      };
+      await editChats(assistantData.id, assistantData.content);
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {
         setError(error.message);
       }
     } finally {
-      abortControllerRef.current = null;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+
       setIsGenerating(false);
       setIsWaitingForFirstChunk(false);
+      isGenerationInProgress.current = false;
     }
     console.log("Assistant:", assistantMessage);
     console.log("User:", userMessage);
