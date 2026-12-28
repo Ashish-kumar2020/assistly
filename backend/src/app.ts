@@ -8,6 +8,8 @@ import cookieParser from 'cookie-parser';
 import profileRoute from "./route/profile.route.js";
 import { authMiddleware } from "./middleware/auth.middleware.js";
 import userRoute from "./route/user.route.js";
+import fileRouter from "./route/file.route.js";
+import { errorHandler } from "./middleware/multer.error.middleware.js";
 
 const app = express();
 
@@ -28,6 +30,8 @@ app.use("/conversation", authMiddleware, conversationRoute);
 app.use("/chats", authMiddleware, chatRoute);
 app.use("/settings", authMiddleware, profileRoute);
 app.use("/user",userRoute);
+app.use("/file", authMiddleware,fileRouter);
+app.use(errorHandler);
 
 
 app.get("/api/health", (_req, res) => {
