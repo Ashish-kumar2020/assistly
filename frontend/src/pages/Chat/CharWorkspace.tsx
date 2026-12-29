@@ -6,11 +6,13 @@ import {
   MoreHorizontal,
   Square,
   RefreshCw,
+  Paperclip,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import type { CHATWORKSPACE_PROP } from "@/types/chat.types";
 import useChats from "@/hooks/useChat";
+import useFileUploads from "@/hooks/useFileUpload";
 
 type ChatMessage = {
   id: string;
@@ -33,99 +35,88 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
   const { chat, fetchChats, saveChats, editChats } = useChats();
   const isGenerationInProgress = useRef(false);
 
- 
-const handleSendMessage = async () => {
-  if (isGenerationInProgress.current) return;
-  if (!message.trim()) return;
-  if (!activeConversationId) return;
+  const [selectedDocuments, setSelectedDocuments] = useState<File[]>([]);
+  const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
+  const {
+    uploadFile,
+    loading: isUploading,
+    fileUploadData,
+    error: uploadError,
+  } = useFileUploads();
 
-  isGenerationInProgress.current = true;
+  const handleSendMessage = async () => {
+    if (isGenerationInProgress.current) return;
+    if (!message.trim()) return;
+    if (!activeConversationId) return;
 
-  setIsGenerating(true);
-  setIsWaitingForFirstChunk(true);
-  setError(null);
+    isGenerationInProgress.current = true;
 
-  const userMessage = message;
-  let assistantContent = "";
+    setIsGenerating(true);
+    setIsWaitingForFirstChunk(true);
+    setError(null);
 
-  const userId = crypto.randomUUID();
-  const assistantId = crypto.randomUUID();
+    const userMessage = message;
+    let assistantContent = "";
 
-  const controller = new AbortController();
-  abortControllerRef.current = controller;
+    const userId = crypto.randomUUID();
+    const assistantId = crypto.randomUUID();
 
-  setMessage("");
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-  try {
-    // 1. Save user message first
-    await saveChats(
-      userMessage,
-      "user",
-      activeConversationId
-    );
+    setMessage("");
 
-    // 2. Add messages to UI
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: userId,
-        role: "user",
-        content: userMessage,
-      },
-      {
-        id: assistantId,
-        role: "assistant",
-        content: "",
-      },
-    ]);
+    try {
+      // 1. Save user message
+      await saveChats(userMessage, "user", activeConversationId);
 
-    // 3. Start generation
-    await sendMessage({
-      message: userMessage,
-      conversation_id: activeConversationId,
-      url: "http://localhost:4000/user-prompt/prompt",
+      // 3. Add messages to UI
+      setMessages((prev) => [
+        ...prev,
+        { id: userId, role: "user", content: userMessage },
+        { id: assistantId, role: "assistant", content: "" },
+      ]);
 
-      onChunk: (chunk) => {
-        assistantContent += chunk;
+      // 4. Call separate prompt API
+      await sendMessage({
+        message: userMessage,
+        conversation_id: activeConversationId,
 
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === assistantId
-              ? { ...msg, content: assistantContent }
-              : msg
-          )
-        );
+        url: "http://localhost:4000/user-prompt/prompt",
+        signal: controller.signal,
 
-        setIsWaitingForFirstChunk(false);
-      },
+        onChunk: (chunk) => {
+          assistantContent += chunk;
 
-      signal: controller.signal,
-    });
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantId
+                ? { ...msg, content: assistantContent }
+                : msg,
+            ),
+          );
 
-  } catch (error) {
-    if (error instanceof Error && error.name !== "AbortError") {
-      setError(error.message);
+          setIsWaitingForFirstChunk(false);
+        },
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setError(error.message);
+      }
+    } finally {
+      if (assistantContent.trim()) {
+        await saveChats(assistantContent, "assistant", activeConversationId);
+      }
+
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+
+      setIsGenerating(false);
+      setIsWaitingForFirstChunk(false);
+      isGenerationInProgress.current = false;
     }
-  } finally {
-    // 4. Save generated response, including partial response
-    if (assistantContent.trim()) {
-      await saveChats(
-        assistantContent,
-        "assistant",
-        activeConversationId
-      );
-    }
-
-    if (abortControllerRef.current === controller) {
-      abortControllerRef.current = null;
-    }
-
-    setIsGenerating(false);
-    setIsWaitingForFirstChunk(false);
-    isGenerationInProgress.current = false;
-  }
-};
-
+  };
 
   const handleStopGeneration = () => {
     abortControllerRef.current?.abort();
@@ -205,6 +196,36 @@ const handleSendMessage = async () => {
     }
     console.log("Assistant:", assistantMessage);
     console.log("User:", userMessage);
+  };
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+
+    if (files.length === 0) return;
+
+    try {
+      setError(null);
+
+      const response = await uploadFile(files);
+
+      if (response.status === "failed") {
+        setError(response.message);
+        return;
+      }
+
+      if (response.status === "partial_success") {
+        setError(response.message);
+        console.warn("Upload failures:", response.failures);
+      }
+
+      console.log("Uploaded files:", response.data.documentURL);
+    } catch (error) {
+      if (error instanceof Error) {
+        setError(error.message);
+      }
+    } finally {
+      e.target.value = "";
+    }
   };
 
   useEffect(() => {
@@ -350,6 +371,9 @@ const handleSendMessage = async () => {
       )}
 
       {/* Composer */}
+      {uploadError && (
+        <p className="mt-2 text-xs text-red-400">{uploadError}</p>
+      )}
       <footer className="shrink-0 px-5 pb-5">
         <div className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#1B1B1B] p-4 transition-colors focus-within:border-white/20">
           <textarea
@@ -367,9 +391,37 @@ const handleSendMessage = async () => {
           />
 
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-neutral-500">
-              Shift + Enter for new line
-            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="file"
+                id="documents"
+                name="documents"
+                accept=".pdf,image/png,image/jpeg"
+                multiple
+                className="sr-only"
+                disabled={isUploading}
+                onChange={handleUploadFile}
+              />
+
+              <label
+                htmlFor="documents"
+                className={`inline-flex items-center justify-center rounded-lg p-2 ${
+                  isUploading
+                    ? "cursor-not-allowed opacity-50"
+                    : "cursor-pointer text-neutral-400 hover:bg-white/10 hover:text-white"
+                }`}
+                title="Attach files"
+              >
+                <Paperclip size={16} />
+              </label>
+
+              {isUploading && (
+                <div className="flex items-center gap-2 text-xs text-neutral-400">
+                  <span className="size-3 animate-spin rounded-full border-2 border-neutral-600 border-t-[#D28A50]" />
+                  Uploading files...
+                </div>
+              )}
+            </div>
 
             {isGenerating ? (
               <button
@@ -379,7 +431,10 @@ const handleSendMessage = async () => {
                 <Square size={13} fill="currentColor" />
               </button>
             ) : (
-              <button onClick={handleSendMessage} disabled={!message.trim()}>
+              <button
+                onClick={handleSendMessage}
+                disabled={!message.trim() || isUploading}
+              >
                 ↑
               </button>
             )}
