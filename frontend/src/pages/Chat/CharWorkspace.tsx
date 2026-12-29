@@ -33,76 +33,99 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
   const { chat, fetchChats, saveChats, editChats } = useChats();
   const isGenerationInProgress = useRef(false);
 
-  const handleSendMessage = async () => {
-    if (isGenerationInProgress.current) return;
-    if (!message.trim()) return;
-    if (!activeConversationId) return;
+ 
+const handleSendMessage = async () => {
+  if (isGenerationInProgress.current) return;
+  if (!message.trim()) return;
+  if (!activeConversationId) return;
 
-    isGenerationInProgress.current = true;
+  isGenerationInProgress.current = true;
 
-    setIsGenerating(true);
-    setIsWaitingForFirstChunk(true);
+  setIsGenerating(true);
+  setIsWaitingForFirstChunk(true);
+  setError(null);
 
-    abortControllerRef.current = new AbortController();
+  const userMessage = message;
+  let assistantContent = "";
 
-    const userMessage = message;
-    const userId = crypto.randomUUID();
-    const assistantId = crypto.randomUUID();
+  const userId = crypto.randomUUID();
+  const assistantId = crypto.randomUUID();
 
+  const controller = new AbortController();
+  abortControllerRef.current = controller;
+
+  setMessage("");
+
+  try {
+    // 1. Save user message first
+    await saveChats(
+      userMessage,
+      "user",
+      activeConversationId
+    );
+
+    // 2. Add messages to UI
     setMessages((prev) => [
       ...prev,
-      { id: userId, role: "user", content: userMessage },
-      { id: assistantId, role: "assistant", content: "" },
+      {
+        id: userId,
+        role: "user",
+        content: userMessage,
+      },
+      {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+      },
     ]);
 
-    setMessage("");
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+    // 3. Start generation
+    await sendMessage({
+      message: userMessage,
+      conversation_id: activeConversationId,
+      url: "http://localhost:4000/user-prompt/prompt",
 
-    try {
-      const userData = {
-        content: message,
-        role: "user" as const,
-        conversation_id: activeConversationId,
-      };
+      onChunk: (chunk) => {
+        assistantContent += chunk;
 
-      await sendMessage({
-        message: userMessage,
-        conversation_id: activeConversationId,
-        url: "http://localhost:4000/user-prompt/prompt",
-        onChunk: (chunk) => {
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantId
-                ? { ...msg, content: msg.content + chunk }
-                : msg,
-            ),
-          );
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantId
+              ? { ...msg, content: assistantContent }
+              : msg
+          )
+        );
 
-          setIsWaitingForFirstChunk(false);
-        },
-        signal: controller.signal,
-      });
+        setIsWaitingForFirstChunk(false);
+      },
 
-      await saveChats(
-        userData.content,
-        userData.role,
-        userData.conversation_id,
-      );
-    } catch (error) {
-      if (error instanceof Error && error.name !== "AbortError") {
-        setError(error.message);
-      }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
+      signal: controller.signal,
+    });
 
-      setIsGenerating(false);
-      setIsWaitingForFirstChunk(false);
-      isGenerationInProgress.current = false;
+  } catch (error) {
+    if (error instanceof Error && error.name !== "AbortError") {
+      setError(error.message);
     }
-  };
+  } finally {
+    // 4. Save generated response, including partial response
+    if (assistantContent.trim()) {
+      await saveChats(
+        assistantContent,
+        "assistant",
+        activeConversationId
+      );
+    }
+
+    if (abortControllerRef.current === controller) {
+      abortControllerRef.current = null;
+    }
+
+    setIsGenerating(false);
+    setIsWaitingForFirstChunk(false);
+    isGenerationInProgress.current = false;
+  }
+};
+
 
   const handleStopGeneration = () => {
     abortControllerRef.current?.abort();
