@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -6,6 +5,19 @@ import crypto from "node:crypto";
 import { extractTextFromPDF } from "../utils/pdf_parser_extracter.js";
 import { chunkingService } from "../utils/chunking.service.js";
 import { chunkMetadataService } from "../utils/chunkMetadata.service.js";
+import { generateEmbeddings } from "../utils/embedding.generation.service.js";
+
+type ChunkingResult = Awaited<
+  ReturnType<typeof chunkMetadataService>
+>;
+
+type EmbeddingResult = Awaited<
+  ReturnType<typeof generateEmbeddings>
+>;
+
+type ProcessedDocument = ChunkingResult & {
+  embeddingResult: EmbeddingResult;
+};
 
 export const uploadFileController = async (
   req: Request,
@@ -33,10 +45,9 @@ export const uploadFileController = async (
     }
 
     // Step 1: Extract PDF text
-    const { extractedDocuments, failedDocuments } =
-      await extractTextFromPDF(documents);
+    const { extractedDocuments, failedDocuments } = await extractTextFromPDF(documents);
 
-    // Step 2: Chunk and enrich each successfully extracted document
+    // Step 2: Chunk, enrich metadata, and generate embeddings
     const processingResults = await Promise.allSettled(
       extractedDocuments.map(async (document) => {
         const documentId = crypto.randomUUID();
@@ -50,20 +61,31 @@ export const uploadFileController = async (
           chunks,
         });
 
-        return chunkingResult;
+        const embeddingResult = await generateEmbeddings(
+          chunkingResult.chunks.map(({ id, content }) => ({
+            id,
+            content,
+          })),
+        );
+
+        return {
+          ...chunkingResult,
+          embeddingResult,
+        };
       }),
     );
 
+    // Step 3: Collect successfully processed documents
     const processedDocuments = processingResults
       .filter(
         (
           result,
-        ): result is PromiseFulfilledResult<
-          Awaited<ReturnType<typeof chunkMetadataService>>
-        > => result.status === "fulfilled",
+        ): result is PromiseFulfilledResult<ProcessedDocument> =>
+          result.status === "fulfilled",
       )
       .map((result) => result.value);
 
+    // Step 4: Collect failed documents
     const failedChunkingDocuments = processingResults
       .map((result, index) => ({
         result,
@@ -90,6 +112,7 @@ export const uploadFileController = async (
       ...failedChunkingDocuments,
     ];
 
+    // Step 5: Determine response status
     const status =
       processedDocuments.length === 0
         ? 422
@@ -106,7 +129,7 @@ export const uploadFileController = async (
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error("PDF processing error:", error);
 
     return res.status(500).json({
       message: "Internal Server Error",
