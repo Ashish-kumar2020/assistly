@@ -35,12 +35,9 @@ const ChatWorkspace = ({ activeConversationId }: CHATWORKSPACE_PROP) => {
   const { chat, fetchChats, saveChats, editChats } = useChats();
   const isGenerationInProgress = useRef(false);
 
-  const [selectedDocuments, setSelectedDocuments] = useState<File[]>([]);
-  const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
   const {
     uploadFile,
     loading: isUploading,
-    fileUploadData,
     error: uploadError,
   } = useFileUploads();
 
