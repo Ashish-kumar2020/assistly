@@ -7,6 +7,8 @@ import { chunkingService } from "../utils/chunking.service.js";
 import { chunkMetadataService } from "../utils/chunkMetadata.service.js";
 import { generateEmbeddings } from "../utils/embedding.generation.service.js";
 import { persistDocument } from "../service/document.service.js";
+import { generateQueryEmbedding } from "../service/query.embedding.service.js";
+import { documentRetrievalService } from "../service/document.retrieval.service.js";
 
 type ChunkingResult = Awaited<ReturnType<typeof chunkMetadataService>>;
 
@@ -19,7 +21,7 @@ type ProcessedDocument = ChunkingResult & {
 export const uploadFileController = async (req: Request, res: Response) => {
   try {
     const user_id = req.user?.id;
-    console.log(user_id)
+    console.log(user_id);
 
     if (typeof user_id !== "string" || !user_id.trim()) {
       return res.status(401).json({
@@ -80,6 +82,9 @@ export const uploadFileController = async (req: Request, res: Response) => {
           embeddings: embeddingResult.embeddings,
         });
 
+       
+        
+       
         return {
           ...chunkingResult,
           embeddingResult,
