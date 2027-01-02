@@ -21,6 +21,9 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "dependencies": {
+    "@huggingface/transformers": "^4.4.0",
+    "@langchain/core": "^1.5.7",
+    "@langchain/textsplitters": "^1.0.2",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.12.1",
     "cookie-parser": "^1.4.7",

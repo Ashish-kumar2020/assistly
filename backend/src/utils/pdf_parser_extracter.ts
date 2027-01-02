@@ -1,6 +1,10 @@
+
 import { readFile } from "node:fs/promises";
 import { PDFParse } from "pdf-parse";
-import type { PDFExtractionResult } from "../types/fileExtract.types.js";
+import type {
+  ExtractedDocument,
+  PDFExtractionResult,
+} from "../types/fileExtract.types.js";
 import { extractTextFromOcrPDF } from "./pdf_parser_ocrExtracter.js";
 
 const MIN_NATIVE_TEXT_LENGTH = 20;
@@ -9,20 +13,17 @@ export const extractTextFromPDF = async (
   documents: Express.Multer.File[],
 ): Promise<PDFExtractionResult> => {
   const result = await Promise.allSettled(
-    documents.map(async (file) => {
+    documents.map(async (file): Promise<ExtractedDocument> => {
       const data = file.buffer ?? (await readFile(file.path));
-
       const parser = new PDFParse({ data });
 
       try {
         const parsed = await parser.getText();
 
-        // Identify pages requiring OCR.
         const pagesNeedsOCR = parsed.pages
           .filter((page) => page.text.trim().length < MIN_NATIVE_TEXT_LENGTH)
           .map((page) => page.num);
 
-        // Extract OCR text only for selected pages.
         const ocrResults =
           pagesNeedsOCR.length > 0
             ? await extractTextFromOcrPDF(parser, {
@@ -32,23 +33,30 @@ export const extractTextFromPDF = async (
               })
             : new Map<number, string>();
 
-        // Merge native and OCR text in original page order.
-        const extractedText = parsed.pages
-          .map((page) => {
-            const nativeText = page.text.trim();
+        const pages = parsed.pages.map((page) => {
+          const nativeText = page.text.trim();
+          const useNativeText =
+            nativeText.length >= MIN_NATIVE_TEXT_LENGTH;
 
-            if (nativeText.length >= MIN_NATIVE_TEXT_LENGTH) {
-              return nativeText;
-            }
+          return {
+            pageNumber: page.num,
+            text: useNativeText
+              ? nativeText
+              : (ocrResults.get(page.num) ?? ""),
+            extractionMethod: useNativeText ? "text" as const : "ocr" as const,
+          };
+        });
 
-            return ocrResults.get(page.num) ?? "";
-          })
+        const extractedText = pages
+          .map((page) => page.text)
+          .filter(Boolean)
           .join("\n\n")
           .trim();
 
         return {
           fileName: file.originalname,
           text: extractedText,
+          pages,
         };
       } finally {
         await parser.destroy();
@@ -58,12 +66,8 @@ export const extractTextFromPDF = async (
 
   const extractedDocuments = result
     .filter(
-      (
-        res,
-      ): res is PromiseFulfilledResult<{
-        fileName: string;
-        text: string;
-      }> => res.status === "fulfilled",
+      (res): res is PromiseFulfilledResult<ExtractedDocument> =>
+        res.status === "fulfilled",
     )
     .map((res) => res.value);
 
@@ -73,9 +77,7 @@ export const extractTextFromPDF = async (
       fileName: documents[idx].originalname,
     }))
     .filter(
-      (
-        item,
-      ): item is {
+      (item): item is {
         res: PromiseRejectedResult;
         fileName: string;
       } => item.res.status === "rejected",
@@ -83,7 +85,9 @@ export const extractTextFromPDF = async (
     .map(({ res, fileName }) => ({
       fileName,
       reason:
-        res.reason instanceof Error ? res.reason.message : String(res.reason),
+        res.reason instanceof Error
+          ? res.reason.message
+          : String(res.reason),
     }));
 
   return {

@@ -1,4 +1,6 @@
 allowBuilds:
   bcrypt: false
   esbuild: false
-  tesseract.js: set this to true or false
+  onnxruntime-node: true
+  protobufjs: true
+  tesseract.js: true
